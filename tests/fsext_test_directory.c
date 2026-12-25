@@ -1678,6 +1678,186 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsext_directory_get_entry_by_utf8_name and
+ * libfsext_directory_get_entry_by_utf16_name functions with a directory
+ * that contains a name that is not valid UTF-8
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_get_entry_by_name_with_unsupported_name(
+     void )
+{
+	/* The directory entries: "\xe9t\xe9", "aa"
+	 */
+	uint8_t block_data[ 24 ]                    = {
+		0x0c, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x03, 0x01, 0xe9, 0x74, 0xe9, 0x00,
+		0x0d, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x02, 0x01, 0x61, 0x61, 0x00, 0x00 };
+
+	uint16_t utf16_name[ 2 ]                    = { 'a', 'a' };
+	uint16_t utf16_missing_name[ 2 ]            = { 'b', 'b' };
+	uint8_t utf8_name[ 2 ]                      = { 'a', 'a' };
+	uint8_t utf8_missing_name[ 2 ]              = { 'b', 'b' };
+	uint8_t utf8_unsupported_name[ 3 ]          = { 0xe9, 't', 0xe9 };
+
+	libcerror_error_t *error                    = NULL;
+	libfsext_directory_t *directory             = NULL;
+	libfsext_directory_entry_t *directory_entry = NULL;
+	uint32_t directory_entry_index              = 0;
+	int result                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_directory_initialize(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_read_block_data(
+	          directory,
+	          block_data,
+	          24,
+	          &directory_entry_index,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test regular cases
+	 */
+	result = libfsext_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsext_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_missing_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsext_directory_get_entry_by_utf16_name(
+	          directory,
+	          utf16_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfsext_directory_get_entry_by_utf16_name(
+	          directory,
+	          utf16_missing_name,
+	          2,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "directory_entry",
+	 directory_entry );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error cases
+	 */
+	result = libfsext_directory_get_entry_by_utf8_name(
+	          directory,
+	          utf8_unsupported_name,
+	          3,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_directory_free(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory != NULL )
+	{
+		libfsext_directory_free(
+		 &directory,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
 /* The main program
@@ -1733,6 +1913,10 @@ int main(
 	FSEXT_TEST_RUN(
 	 "libfsext_directory_read_file_io_handle",
 	 fsext_test_directory_read_file_io_handle );
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_get_entry_by_name_with_unsupported_name",
+	 fsext_test_directory_get_entry_by_name_with_unsupported_name );
 
 #if !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 )
 
