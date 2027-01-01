@@ -196,6 +196,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsext_test_rwlock.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsext_test_tools_image.c"
 				>
 			</File>
@@ -243,6 +247,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\fsext_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsext_test_rwlock.h"
 				>
 			</File>
 			<File

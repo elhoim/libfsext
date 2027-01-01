@@ -1110,6 +1110,173 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_attribute_values_read_data function with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_attribute_values_read_data_memory_failures(
+     void )
+{
+	libcerror_error_t *error                      = NULL;
+	libfsext_attribute_values_t *attribute_values = NULL;
+	int result                                    = 0;
+	int test_number                               = 0;
+
+	/* Initialize test
+	 */
+
+	/* Test memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libfsext_attribute_values_initialize(
+		          &attribute_values,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfsext_attribute_values_read_data(
+		          attribute_values,
+		          fsext_test_attribute_values_data1,
+		          24,
+		          &error );
+
+		if( fsext_test_memcpy_attempts_before_fail != -1 )
+		{
+			fsext_test_memcpy_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfsext_attribute_values_free(
+		          &attribute_values,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	/* Clean up
+	 */
+	return( 1 );
+
+on_error:
+	fsext_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( attribute_values != NULL )
+	{
+		libfsext_attribute_values_free(
+		 &attribute_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_attribute_values_read_data function with a name that exceeds the data
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_attribute_values_read_data_name_size_out_of_bounds(
+     void )
+{
+	/* Entry with a name size of 5 followed by 4 bytes of name
+	 */
+	uint8_t data[ 20 ] = {
+		0x05, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		'n', 'a', 'm', 'e' };
+
+	libfsext_attribute_values_t *attribute_values = NULL;
+	libcerror_error_t *error                      = NULL;
+	int result                                    = 0;
+
+	result = libfsext_attribute_values_initialize(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_read_data(
+	          attribute_values,
+	          data,
+	          20,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_attribute_values_free(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( attribute_values != NULL )
+	{
+		libfsext_attribute_values_free(
+		 &attribute_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1235,6 +1402,22 @@ int main(
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_attribute_values_read_data_memory_failures",
+	 fsext_test_attribute_values_read_data_memory_failures );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_attribute_values_read_data_name_size_out_of_bounds",
+	 fsext_test_attribute_values_read_data_name_size_out_of_bounds );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

@@ -70,6 +70,7 @@ check_PROGRAMS = \
 	fsext_test_tools_info_handle \
 	fsext_test_tools_mount_file_entry \
 	fsext_test_tools_mount_file_system \
+	fsext_test_tools_mount_fuse \
 	fsext_test_tools_mount_handle \
 	fsext_test_tools_mount_path_string \
 	fsext_test_tools_output \
@@ -322,6 +323,7 @@ fsext_test_extended_attribute_SOURCES = \
 	fsext_test_libuna.h \
 	fsext_test_macros.h \
 	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
 	fsext_test_unused.h
 
 fsext_test_extended_attribute_LDADD = \
@@ -334,7 +336,9 @@ fsext_test_extended_attribute_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libfsext/libfsext.la \
-	@LIBCERROR_LIBADD@
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
+	@LIBDL_LIBADD@
 
 fsext_test_extent_SOURCES = \
 	fsext_test_extent.c \
@@ -416,6 +420,7 @@ fsext_test_file_entry_SOURCES = \
 	fsext_test_libuna.h \
 	fsext_test_macros.h \
 	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
 	fsext_test_unused.h
 
 fsext_test_file_entry_LDADD = \
@@ -428,7 +433,9 @@ fsext_test_file_entry_LDADD = \
 	@LIBCLOCALE_LIBADD@ \
 	@LIBCDATA_LIBADD@ \
 	../libfsext/libfsext.la \
-	@LIBCERROR_LIBADD@
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
+	@LIBDL_LIBADD@
 
 fsext_test_group_descriptor_SOURCES = \
 	fsext_test_functions.c fsext_test_functions.h \
@@ -603,10 +610,12 @@ fsext_test_tools_getopt_LDADD = \
 fsext_test_tools_info_handle_SOURCES = \
 	../fsexttools/digest_hash.c ../fsexttools/digest_hash.h \
 	../fsexttools/info_handle.c ../fsexttools/info_handle.h \
+	fsext_test_function_hooks.c fsext_test_function_hooks.h \
 	fsext_test_libcerror.h \
 	fsext_test_libfsext.h \
 	fsext_test_macros.h \
 	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
 	fsext_test_tools_image.c fsext_test_tools_image.h \
 	fsext_test_tools_info_handle.c \
 	fsext_test_unused.h
@@ -626,6 +635,7 @@ fsext_test_tools_info_handle_LDADD = \
 	../libfsext/libfsext.la \
 	@LIBCERROR_LIBADD@ \
 	@LIBCRYPTO_LIBADD@ \
+	@PTHREAD_LIBADD@ \
 	@LIBDL_LIBADD@
 
 fsext_test_tools_mount_file_entry_SOURCES = \
@@ -661,6 +671,7 @@ fsext_test_tools_mount_file_entry_LDADD = \
 fsext_test_tools_mount_file_system_SOURCES = \
 	../fsexttools/mount_file_system.c ../fsexttools/mount_file_system.h \
 	../fsexttools/mount_path_string.c ../fsexttools/mount_path_string.h \
+	fsext_test_function_hooks.c fsext_test_function_hooks.h \
 	fsext_test_functions.c fsext_test_functions.h \
 	fsext_test_libbfio.h \
 	fsext_test_libcerror.h \
@@ -687,6 +698,40 @@ fsext_test_tools_mount_file_system_LDADD = \
 	@LIBCERROR_LIBADD@ \
 	@LIBDL_LIBADD@
 
+fsext_test_tools_mount_fuse_CPPFLAGS = \
+	$(AM_CPPFLAGS) \
+	@LIBFUSE_CPPFLAGS@
+
+fsext_test_tools_mount_fuse_SOURCES = \
+	../fsexttools/mount_file_entry.c ../fsexttools/mount_file_entry.h \
+	../fsexttools/mount_file_system.c ../fsexttools/mount_file_system.h \
+	../fsexttools/mount_fuse.c ../fsexttools/mount_fuse.h \
+	../fsexttools/mount_handle.c ../fsexttools/mount_handle.h \
+	../fsexttools/mount_path_string.c ../fsexttools/mount_path_string.h \
+	fsext_test_libcerror.h \
+	fsext_test_libfsext.h \
+	fsext_test_macros.h \
+	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
+	fsext_test_tools_image.c fsext_test_tools_image.h \
+	fsext_test_tools_mount_fuse.c \
+	fsext_test_unused.h
+
+fsext_test_tools_mount_fuse_LDADD = \
+	@LIBFUSE_LIBADD@ \
+	@LIBBFIO_LIBADD@ \
+	@LIBCPATH_LIBADD@ \
+	@LIBCFILE_LIBADD@ \
+	@LIBUNA_LIBADD@ \
+	@LIBCSPLIT_LIBADD@ \
+	@LIBCNOTIFY_LIBADD@ \
+	@LIBCLOCALE_LIBADD@ \
+	@LIBCDATA_LIBADD@ \
+	../libfsext/libfsext.la \
+	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
+	@LIBDL_LIBADD@
+
 fsext_test_tools_mount_handle_SOURCES = \
 	../fsexttools/mount_file_entry.c ../fsexttools/mount_file_entry.h \
 	../fsexttools/mount_file_system.c ../fsexttools/mount_file_system.h \
@@ -697,6 +742,7 @@ fsext_test_tools_mount_handle_SOURCES = \
 	fsext_test_libfsext.h \
 	fsext_test_macros.h \
 	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
 	fsext_test_tools_image.c fsext_test_tools_image.h \
 	fsext_test_tools_mount_handle.c \
 	fsext_test_unused.h
@@ -712,6 +758,7 @@ fsext_test_tools_mount_handle_LDADD = \
 	@LIBCDATA_LIBADD@ \
 	../libfsext/libfsext.la \
 	@LIBCERROR_LIBADD@ \
+	@PTHREAD_LIBADD@ \
 	@LIBDL_LIBADD@
 
 fsext_test_tools_mount_path_string_SOURCES = \
@@ -731,6 +778,7 @@ fsext_test_tools_mount_path_string_LDADD = \
 
 fsext_test_tools_output_SOURCES = \
 	../fsexttools/fsexttools_output.c ../fsexttools/fsexttools_output.h \
+	fsext_test_function_hooks.c fsext_test_function_hooks.h \
 	fsext_test_libcerror.h \
 	fsext_test_macros.h \
 	fsext_test_tools_output.c \
@@ -739,7 +787,8 @@ fsext_test_tools_output_SOURCES = \
 fsext_test_tools_output_LDADD = \
 	../libfsext/libfsext.la \
 	@LIBCERROR_LIBADD@ \
-	@LIBINTL@
+	@LIBINTL@ \
+	@LIBDL_LIBADD@
 
 fsext_test_tools_signal_SOURCES = \
 	../fsexttools/fsexttools_signal.c ../fsexttools/fsexttools_signal.h \
@@ -765,6 +814,7 @@ fsext_test_volume_SOURCES = \
 	fsext_test_libuna.h \
 	fsext_test_macros.h \
 	fsext_test_memory.c fsext_test_memory.h \
+	fsext_test_rwlock.c fsext_test_rwlock.h \
 	fsext_test_volume.c \
 	fsext_test_unused.h
 
@@ -780,7 +830,8 @@ fsext_test_volume_LDADD = \
 	../libfsext/libfsext.la \
 	@LIBCTHREADS_LIBADD@ \
 	@LIBCERROR_LIBADD@ \
-	@PTHREAD_LIBADD@
+	@PTHREAD_LIBADD@ \
+	@LIBDL_LIBADD@
 
 AUTOM4TE = autom4te
 AUTOTEST = $(AUTOM4TE) --language=autotest

@@ -241,7 +241,106 @@ SETUP_HELPER_FUNCTIONS
 
 RUN_TEST_BINARIES(
   [SKIP_TOOLS_TESTS],
-  [tools_digest_hash tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_handle tools_mount_path_string tools_output tools_signal])
+  [tools_digest_hash tools_getopt tools_info_handle tools_mount_file_entry tools_mount_file_system tools_mount_fuse tools_mount_handle tools_mount_path_string tools_output tools_signal])
+
+dnl Writes bytes, given as printf octal escapes, at an offset of a file
+m4_define([WRITE_BYTES],
+  [printf '$3' | dd of=$1 bs=1 seek=$2 conv=notrunc 2> /dev/null])
+
+dnl Creates a 16 KiB ext2 image with a root directory and the file: file1
+m4_define([CREATE_EXT2_IMAGE],
+  [dd if=/dev/zero of=$1 bs=1024 count=16 2> /dev/null
+  # Superblock: number of inodes and blocks, first data block, blocks and
+  # inodes per block group and signature.
+  WRITE_BYTES([$1], [1024], [\020\000\000\000\020\000\000\000])
+  WRITE_BYTES([$1], [1044], [\001\000\000\000])
+  WRITE_BYTES([$1], [1056], [\000\040\000\000])
+  WRITE_BYTES([$1], [1064], [\020\000\000\000])
+  WRITE_BYTES([$1], [1080], [\123\357])
+  # Format revision 1 and inode size of 128.
+  WRITE_BYTES([$1], [1100], [\001\000\000\000])
+  WRITE_BYTES([$1], [1112], [\200\000])
+  # Group descriptor: inode table block number.
+  WRITE_BYTES([$1], [2056], [\003\000\000\000])
+  # Inode 2: root directory in block 7.
+  WRITE_BYTES([$1], [3200], [\355\101\000\000\000\004\000\000])
+  WRITE_BYTES([$1], [3226], [\002\000])
+  WRITE_BYTES([$1], [3240], [\007\000\000\000])
+  # Inode 12: file of 5 bytes in block 8.
+  WRITE_BYTES([$1], [4480], [\244\201\000\000\005\000\000\000])
+  WRITE_BYTES([$1], [4506], [\001\000])
+  WRITE_BYTES([$1], [4520], [\010\000\000\000])
+  # Directory entries: ".", ".." and "file1".
+  WRITE_BYTES([$1], [7168], [\002\000\000\000\014\000\001\002.])
+  WRITE_BYTES([$1], [7180], [\002\000\000\000\014\000\002\002..])
+  WRITE_BYTES([$1], [7192], [\014\000\000\000\350\003\005\001file1])
+  WRITE_BYTES([$1], [8192], [hello])])
+
+AT_SETUP([fsextinfo without input files])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+CREATE_EXT2_IMAGE([ext2.raw])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -h], [0], [stdout])
+AT_CHECK([grep 'Usage: fsextinfo' stdout], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -V], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo], [1], [ignore], [stderr])
+AT_CHECK([grep 'Missing source volume' stderr], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -Z ext2.raw], [1], [ignore], [stderr])
+AT_CHECK([grep 'Invalid argument' stderr], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo missing.raw], [1], [ignore], [stderr])
+AT_CHECK([grep 'Unable to open: missing.raw' stderr], [0], [ignore])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -v ext2.raw], [0], [stdout], [ignore])
+AT_CHECK([grep 'Number of inodes.*16' stdout], [0], [ignore])
+
+dnl An unsupported volume offset falls back to 0
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -o x ext2.raw], [0], [ignore], [stderr])
+AT_CHECK([grep 'Unsupported volume offset' stderr], [0], [ignore])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -E all ext2.raw], [0], [stdout])
+AT_CHECK([grep 'Inode number.*12' stdout], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -E 12 ext2.raw], [0], [stdout])
+AT_CHECK([grep 'File entry: 12 information' stdout], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -E x ext2.raw], [1], [ignore], [stderr])
+AT_CHECK([grep 'Unable to copy file entry identifier' stderr], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -E 4294967296 ext2.raw], [1], [ignore], [stderr])
+AT_CHECK([grep 'out of bounds' stderr], [0], [ignore])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -F /file1 ext2.raw], [0], [stdout])
+AT_CHECK([grep 'Size.*: 5' stdout], [0], [ignore])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -H ext2.raw], [0], [stdout])
+AT_CHECK([grep '/file1' stdout], [0], [ignore])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -d -B bodyfile -H ext2.raw], [0], [ignore])
+AT_CHECK([grep '^5d41402abc4b2a76b9719d911017c592|/file1|12|' bodyfile], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -B missing/bodyfile ext2.raw], [1], [ignore], [stderr])
+AT_CHECK([grep 'Unable to set bodyfile' stderr], [0], [ignore])
+
+AT_CLEANUP
+
+AT_SETUP([fsextmount without input files])
+
+AT_SKIP_IF(
+  [test -n "${SKIP_TOOLS_TESTS}"])
+
+CREATE_EXT2_IMAGE([ext2.raw])
+
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount -h], [0], [stdout])
+AT_CHECK([grep 'Usage: fsextmount' stdout], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount -V], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount], [1], [ignore], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount -Z], [1], [ignore], [stderr])
+AT_CHECK([grep 'Invalid argument' stderr], [0], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount ext2.raw], [1], [ignore], [ignore])
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount missing.raw mount_point], [1], [ignore], [ignore])
+dnl The mount point does not exist, so nothing is mounted
+AT_CHECK([ath_fn_run_fsexttools_binary fsextmount -v -o x -X ro ext2.raw missing/mount_point], [1], [ignore], [ignore])
+
+AT_CLEANUP
 
 RUN_TEST_FSEXTTOOL_AND_COMPARE_STDOUT(
   [fsextinfo],

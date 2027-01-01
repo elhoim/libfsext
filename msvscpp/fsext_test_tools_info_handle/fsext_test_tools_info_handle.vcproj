@@ -184,7 +184,15 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsext_test_function_hooks.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsext_test_memory.c"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsext_test_rwlock.c"
 				>
 			</File>
 			<File
@@ -210,6 +218,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsext_test_function_hooks.h"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsext_test_libcerror.h"
 				>
 			</File>
@@ -223,6 +235,10 @@
 			</File>
 			<File
 				RelativePath="..\..\tests\fsext_test_memory.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsext_test_rwlock.h"
 				>
 			</File>
 			<File

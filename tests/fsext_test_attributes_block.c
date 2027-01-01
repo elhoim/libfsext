@@ -1168,6 +1168,322 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_attributes_block_read_entries_data function with invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_attributes_block_read_entries_data_invalid_values(
+     void )
+{
+	/* Entry with name index 1, name "a" and value size 4
+	 */
+	uint8_t data[ 64 ] = {
+		0x01, 0x01, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		'a' };
+
+	uint16_t value_data_offsets[ 3 ] = { 31, 64, 62 };
+
+	libcdata_array_t *extended_attributes = NULL;
+	libcerror_error_t *error              = NULL;
+	int result                            = 0;
+	int test_number                       = 0;
+
+	/* Test a value data offset before the end of the header, outside the data and
+	 * a value data size that exceeds the data
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		data[ 2 ] = (uint8_t) value_data_offsets[ test_number ];
+
+		result = libcdata_array_initialize(
+		          &extended_attributes,
+		          0,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libfsext_attributes_block_read_entries_data(
+		          data,
+		          64,
+		          0,
+		          extended_attributes,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSEXT_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &extended_attributes,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attributes != NULL )
+	{
+		libcdata_array_free(
+		 &extended_attributes,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_attributes_block_read_entries_data function with failing memcpy
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_attributes_block_read_entries_data_memory_failures(
+     void )
+{
+	/* Entry with name index 1, name "a", value data offset 40 and value size 4
+	 */
+	uint8_t data[ 64 ] = {
+		0x01, 0x01, 0x28, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+		'a' };
+
+	libcdata_array_t *extended_attributes = NULL;
+	libcerror_error_t *error              = NULL;
+	int result                            = 0;
+	int test_number                       = 0;
+
+	/* Test memcpy of the name prefix, name and value data failing
+	 */
+	for( test_number = 0;
+	     test_number < 3;
+	     test_number++ )
+	{
+		result = libcdata_array_initialize(
+		          &extended_attributes,
+		          0,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfsext_attributes_block_read_entries_data(
+		          data,
+		          64,
+		          0,
+		          extended_attributes,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSEXT_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "fsext_test_memcpy_attempts_before_fail",
+		 fsext_test_memcpy_attempts_before_fail,
+		 -1 );
+
+		result = libcdata_array_free(
+		          &extended_attributes,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	fsext_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attributes != NULL )
+	{
+		libcdata_array_free(
+		 &extended_attributes,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_attributes_block_read_file_io_handle function with a block without a signature
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_attributes_block_read_file_io_handle_invalid_header(
+     void )
+{
+	uint8_t data[ 1024 ];
+
+	libbfio_handle_t *file_io_handle      = NULL;
+	libcdata_array_t *extended_attributes = NULL;
+	libcerror_error_t *error              = NULL;
+	libfsext_io_handle_t *io_handle       = NULL;
+	int result                            = 0;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_set(
+	  data,
+	  0,
+	  1024 ) );
+
+	result = fsext_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size = 1024;
+
+	result = libcdata_array_initialize(
+	          &extended_attributes,
+	          0,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attributes_block_read_file_io_handle(
+	          extended_attributes,
+	          io_handle,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libcdata_array_free(
+	          &extended_attributes,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsext_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attributes != NULL )
+	{
+		libcdata_array_free(
+		 &extended_attributes,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_attribute_values_free,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		fsext_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1198,6 +1514,30 @@ int main(
 	 fsext_test_attributes_block_read_file_io_handle );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_attributes_block_read_entries_data_invalid_values",
+	 fsext_test_attributes_block_read_entries_data_invalid_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_attributes_block_read_entries_data_memory_failures",
+	 fsext_test_attributes_block_read_entries_data_memory_failures );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_attributes_block_read_file_io_handle_invalid_header",
+	 fsext_test_attributes_block_read_file_io_handle_invalid_header );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

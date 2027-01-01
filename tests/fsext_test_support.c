@@ -918,6 +918,210 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libfsext_check_volume_signature_file_io_handle function with a failing file IO handle
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_check_volume_signature_file_io_failures(
+     void )
+{
+	uint8_t image_data[ 4096 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	int result                       = 0;
+
+	int *attempts_before_fail[ 5 ] = {
+		&fsext_test_file_io_is_open_attempts_before_fail,
+		&fsext_test_file_io_open_attempts_before_fail,
+		&fsext_test_file_io_seek_attempts_before_fail,
+		&fsext_test_file_io_read_attempts_before_fail,
+		&fsext_test_file_io_close_attempts_before_fail };
+
+	int test_number = 0;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 memory_set(
+	  image_data,
+	  0,
+	  4096 ) );
+
+	/* Test error cases
+	 */
+	for( test_number = 0;
+	     test_number < 5;
+	     test_number++ )
+	{
+		result = fsext_test_failing_file_io_handle_initialize(
+		          &file_io_handle,
+		          image_data,
+		          4096,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		*( attempts_before_fail[ test_number ] ) = 0;
+
+		result = libfsext_check_volume_signature_file_io_handle(
+		          file_io_handle,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSEXT_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		*( attempts_before_fail[ test_number ] ) = -1;
+
+		result = libbfio_handle_free(
+		          &file_io_handle,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	fsext_test_file_io_is_open_attempts_before_fail = -1;
+	fsext_test_file_io_open_attempts_before_fail    = -1;
+	fsext_test_file_io_seek_attempts_before_fail    = -1;
+	fsext_test_file_io_read_attempts_before_fail    = -1;
+	fsext_test_file_io_close_attempts_before_fail   = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+/* Tests the libfsext_check_volume_signature function with failing memory allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_check_volume_signature_malloc_failures(
+     void )
+{
+	uint8_t data[ 4096 ];
+
+	libcerror_error_t *error = NULL;
+	FILE *file_stream        = NULL;
+	size_t write_count       = 0;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Initialize test
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_set(
+	  data,
+	  0,
+	  4096 ) );
+
+	file_stream = file_stream_open(
+	               "fsext_test_support.tmp",
+	               FILE_STREAM_BINARY_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               data,
+	               4096 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	FSEXT_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 (size_t) 4096 );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test every malloc failing
+	 */
+	for( test_number = 0;
+	     test_number < 64;
+	     test_number++ )
+	{
+		fsext_test_malloc_attempts_before_fail = test_number;
+
+		result = libfsext_check_volume_signature(
+		          "fsext_test_support.tmp",
+		          &error );
+
+		if( fsext_test_malloc_attempts_before_fail != -1 )
+		{
+			fsext_test_malloc_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			break;
+		}
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FSEXT_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	remove(
+	 "fsext_test_support.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	remove(
+	 "fsext_test_support.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1023,6 +1227,18 @@ int main(
 		 source );
 	}
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	FSEXT_TEST_RUN(
+	 "libfsext_check_volume_signature_file_io_failures",
+	 fsext_test_check_volume_signature_file_io_failures );
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_check_volume_signature_malloc_failures",
+	 fsext_test_check_volume_signature_malloc_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

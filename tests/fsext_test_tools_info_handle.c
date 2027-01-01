@@ -30,13 +30,17 @@
 #include <stdlib.h>
 #endif
 
+#include "fsext_test_function_hooks.h"
 #include "fsext_test_libcerror.h"
 #include "fsext_test_libfsext.h"
 #include "fsext_test_macros.h"
 #include "fsext_test_memory.h"
+#include "fsext_test_rwlock.h"
 #include "fsext_test_tools_image.h"
 #include "fsext_test_unused.h"
 
+#include "../libfsext/libfsext_volume.h"
+#include "../libfsext/libfsext_io_handle.h"
 #include "../fsexttools/info_handle.h"
 
 /* Tests the info_handle_system_string_copy_from_64_bit_in_decimal function
@@ -1998,6 +2002,1678 @@ on_error:
 	return( 0 );
 }
 
+/* Calls info_handle_volume_fprint for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_tools_info_handle_call_volume_fprint(
+     info_handle_t *info_handle,
+     libcerror_error_t **error )
+{
+	return( info_handle_volume_fprint(
+	         info_handle,
+	         error ) );
+}
+
+/* Calls info_handle_file_entries_fprint for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_tools_info_handle_call_file_entries_fprint(
+     info_handle_t *info_handle,
+     libcerror_error_t **error )
+{
+	return( info_handle_file_entries_fprint(
+	         info_handle,
+	         error ) );
+}
+
+/* Calls info_handle_file_entry_fprint_by_identifier for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_tools_info_handle_call_file_entry_fprint_by_identifier(
+     info_handle_t *info_handle,
+     libcerror_error_t **error )
+{
+	return( info_handle_file_entry_fprint_by_identifier(
+	         info_handle,
+	         12,
+	         error ) );
+}
+
+/* Calls info_handle_file_entry_fprint_by_path for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_tools_info_handle_call_file_entry_fprint_by_path(
+     info_handle_t *info_handle,
+     libcerror_error_t **error )
+{
+	return( info_handle_file_entry_fprint_by_path(
+	         info_handle,
+	         _SYSTEM_STRING( "/file1" ),
+	         error ) );
+}
+
+/* Calls info_handle_file_system_hierarchy_fprint for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_tools_info_handle_call_file_system_hierarchy_fprint(
+     info_handle_t *info_handle,
+     libcerror_error_t **error )
+{
+	return( info_handle_file_system_hierarchy_fprint(
+	         info_handle,
+	         error ) );
+}
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+/* Tests the info_handle print functions with a failing read/write lock
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_lock_failures(
+     void )
+{
+	int (*functions[ 5 ])(info_handle_t *, libcerror_error_t **) = {
+		fsext_test_tools_info_handle_call_volume_fprint,
+		fsext_test_tools_info_handle_call_file_entries_fprint,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_identifier,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_path,
+		fsext_test_tools_info_handle_call_file_system_hierarchy_fprint };
+
+	int *attempts_before_fail[ 3 ] = {
+		&fsext_test_pthread_rwlock_rdlock_attempts_before_fail,
+		&fsext_test_pthread_rwlock_wrlock_attempts_before_fail,
+		&fsext_test_pthread_rwlock_unlock_attempts_before_fail };
+
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int counter_index          = 0;
+	int function_index         = 0;
+	int number_of_failures     = 0;
+	int result                 = 0;
+	int test_number            = 0;
+
+	/* Initialize test
+	 */
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_lock_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_lock.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* Test error cases
+	 */
+	for( function_index = 0;
+	     function_index < 5;
+	     function_index++ )
+	{
+		number_of_failures = 0;
+
+		for( counter_index = 0;
+		     counter_index < 3;
+		     counter_index++ )
+		{
+			for( test_number = 0;
+			     test_number < 512;
+			     test_number++ )
+			{
+				/* Use a new info handle so that no inodes are cached
+				 */
+				result = info_handle_initialize(
+				          &info_handle,
+				          1,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				info_handle->notify_stream = notify_stream;
+
+				result = info_handle_open_input(
+				          info_handle,
+				          _SYSTEM_STRING( "fsext_test_info_lock_image.tmp" ),
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				*( attempts_before_fail[ counter_index ] ) = test_number;
+
+				result = functions[ function_index ](
+				          info_handle,
+				          &error );
+
+				if( *( attempts_before_fail[ counter_index ] ) != -1 )
+				{
+					*( attempts_before_fail[ counter_index ] ) = -1;
+
+					FSEXT_TEST_ASSERT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+
+					test_number = 512;
+				}
+				else
+				{
+					/* The functions that print a single file entry return 0 if it could not be read
+					 */
+					FSEXT_TEST_ASSERT_NOT_EQUAL_INT(
+					 "result",
+					 result,
+					 1 );
+
+					number_of_failures++;
+				}
+				libcerror_error_free(
+				 &error );
+
+				result = info_handle_close_input(
+				          info_handle,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 0 );
+
+				result = info_handle_free(
+				          &info_handle,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+		FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+		 "number_of_failures",
+		 number_of_failures,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_lock.tmp" );
+
+	remove(
+	 "fsext_test_info_lock_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+	fsext_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	fsext_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_lock.tmp" );
+
+	remove(
+	 "fsext_test_info_lock_image.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_RWLOCK ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+/* Tests the info_handle print functions with a failing malloc
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_malloc_failures(
+     void )
+{
+	void *memory = NULL;
+	int (*functions[ 5 ])(info_handle_t *, libcerror_error_t **) = {
+		fsext_test_tools_info_handle_call_volume_fprint,
+		fsext_test_tools_info_handle_call_file_entries_fprint,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_identifier,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_path,
+		fsext_test_tools_info_handle_call_file_system_hierarchy_fprint };
+
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int function_index         = 0;
+	int number_of_failures     = 0;
+	int result                 = 0;
+	int test_number            = 0;
+
+	/* The failing memory functions are not available when run with for example valgrind
+	 */
+	fsext_test_malloc_attempts_before_fail = 0;
+
+	memory = memory_allocate(
+	          1 );
+
+	if( fsext_test_malloc_attempts_before_fail != -1 )
+	{
+		fsext_test_malloc_attempts_before_fail = -1;
+
+		memory_free(
+		 memory );
+
+		return( 1 );
+	}
+	memory_free(
+	 memory );
+
+	/* Initialize test
+	 */
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_malloc_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_malloc.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* Test error cases
+	 */
+	for( function_index = 0;
+	     function_index < 5;
+	     function_index++ )
+	{
+		number_of_failures = 0;
+
+		for( test_number = 0;
+		     test_number < 512;
+		     test_number++ )
+		{
+			/* Use a new info handle so that no inodes are cached
+			 */
+			result = info_handle_initialize(
+			          &info_handle,
+			          1,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			info_handle->notify_stream = notify_stream;
+
+			result = info_handle_open_input(
+			          info_handle,
+			          _SYSTEM_STRING( "fsext_test_info_malloc_image.tmp" ),
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			fsext_test_malloc_attempts_before_fail = test_number;
+
+			result = functions[ function_index ](
+			          info_handle,
+			          &error );
+
+			if( fsext_test_malloc_attempts_before_fail != -1 )
+			{
+				fsext_test_malloc_attempts_before_fail = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 512;
+			}
+			else
+			{
+				/* Not every allocation made by the digest hash or C library
+				 * functions is required to succeed
+				 */
+				if( result != 1 )
+				{
+					number_of_failures++;
+				}
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = info_handle_close_input(
+			          info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			result = info_handle_free(
+			          &info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+		 "number_of_failures",
+		 number_of_failures,
+		 0 );
+	}
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_malloc.tmp" );
+
+	remove(
+	 "fsext_test_info_malloc_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_malloc.tmp" );
+
+	remove(
+	 "fsext_test_info_malloc_image.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the info_handle functions with missing or invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_missing_values(
+     void )
+{
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	system_character_t name[ 2 ] = { (system_character_t) 0xff, 0 };
+#endif
+
+	FILE *notify_stream                         = NULL;
+	info_handle_t *info_handle                  = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfsext_file_entry_t *file_entry           = NULL;
+	libfsext_internal_volume_t *internal_volume = NULL;
+	libfsext_io_handle_t *io_handle             = NULL;
+	int result                                  = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_failures_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_failures.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	/* Test open with a volume offset that cannot be set
+	 */
+	info_handle->volume_offset = -1;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test signal abort with a missing IO handle
+	 */
+	internal_volume            = (libfsext_internal_volume_t *) info_handle->input_volume;
+	io_handle                  = internal_volume->io_handle;
+	internal_volume->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	internal_volume->io_handle = io_handle;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	/* Test printing a name that is not valid UTF-8
+	 */
+	result = info_handle_name_value_fprint(
+	          info_handle,
+	          name,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_volume_get_file_entry_by_inode(
+	          info_handle->input_volume,
+	          12,
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_file_entry_value_with_name_fprint(
+	          info_handle,
+	          file_entry,
+	          NULL,
+	          0,
+	          name,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
+	/* Test free without closing the input first
+	 */
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		libfsext_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+/* Tests the info_handle functions with a file of which the data cannot be read
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_read_failure(
+     void )
+{
+	char md5_string[ 33 ];
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+	system_character_t name[ 2 ] = { (system_character_t) 0xff, 0 };
+#endif
+
+	FILE *file_stream                 = NULL;
+	FILE *notify_stream               = NULL;
+	info_handle_t *info_handle        = NULL;
+	libcerror_error_t *error          = NULL;
+	libfsext_file_entry_t *file_entry = NULL;
+	size_t write_count                = 0;
+	uint8_t block_number_byte         = 0x01;
+	int result                        = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_failures_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_failures.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* Set the physical block number of the extent of inode 12 to a block outside of the image
+	 */
+	file_stream = file_stream_open(
+	               "fsext_test_info_failures_image.tmp",
+	               "r+b" );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	result = file_stream_seek_offset(
+	          file_stream,
+	          ( 3 * 1024 ) + ( 11 * 256 ) + 62,
+	          SEEK_SET );
+
+	write_count = file_stream_write(
+	               file_stream,
+	               &block_number_byte,
+	               1 );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FSEXT_TEST_ASSERT_EQUAL_SIZE(
+	 "write_count",
+	 write_count,
+	 (size_t) 1 );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_volume_get_file_entry_by_inode(
+	          info_handle->input_volume,
+	          12,
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_file_entry_calculate_md5(
+	          info_handle,
+	          file_entry,
+	          md5_string,
+	          33,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* The MD5 hash is calculated when printing a bodyfile
+	 */
+	result = info_handle_set_bodyfile(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_body.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER )
+
+	/* Test printing a name that is not valid UTF-8 in a bodyfile
+	 */
+	info_handle->calculate_md5 = 0;
+
+	result = libfsext_volume_get_file_entry_by_inode(
+	          info_handle->input_volume,
+	          12,
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_file_entry_value_with_name_fprint(
+	          info_handle,
+	          file_entry,
+	          NULL,
+	          0,
+	          name,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->calculate_md5 = 1;
+
+#endif /* !defined( HAVE_WIDE_SYSTEM_CHARACTER ) */
+
+	result = info_handle_file_entry_fprint_by_identifier(
+	          info_handle,
+	          12,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "fsext_test_info_failures_body.tmp" );
+
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	if( file_entry != NULL )
+	{
+		libfsext_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_body.tmp" );
+
+	return( 0 );
+}
+
+#if defined( FSEXT_TEST_FUNCTION_HOOKS )
+
+/* Tests the info_handle_free function with a failing fclose of the bodyfile
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_free_fclose_failure(
+     void )
+{
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int result                 = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_failures_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_failures.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_set_bodyfile(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_body.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_fclose_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_fclose_attempts_before_fail",
+	 fsext_test_fclose_attempts_before_fail,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+	remove(
+	 "fsext_test_info_failures_body.tmp" );
+
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_fclose_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_body.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( FSEXT_TEST_FUNCTION_HOOKS ) */
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+/* Tests the info_handle functions with a failing destroy of a read/write lock
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_destroy_failures(
+     void )
+{
+	/* Printing the volume information does not free any read/write locks
+	 */
+	int (*functions[ 4 ])(info_handle_t *, libcerror_error_t **) = {
+		fsext_test_tools_info_handle_call_file_entries_fprint,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_identifier,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_path,
+		fsext_test_tools_info_handle_call_file_system_hierarchy_fprint };
+
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int function_index         = 0;
+	int number_of_failures     = 0;
+	int result                 = 0;
+	int test_number            = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_failures_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_failures.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* Test every destruction of a read/write lock failing while printing,
+	 * some of the functions continue after failing to read a file entry
+	 */
+	for( function_index = 0;
+	     function_index < 4;
+	     function_index++ )
+	{
+		number_of_failures = 0;
+
+		for( test_number = 0;
+		     test_number < 512;
+		     test_number++ )
+		{
+			result = info_handle_initialize(
+			          &info_handle,
+			          1,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			info_handle->notify_stream = notify_stream;
+
+			result = info_handle_open_input(
+			          info_handle,
+			          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			fsext_test_pthread_rwlock_destroy_attempts_before_fail = test_number;
+
+			result = functions[ function_index ](
+			          info_handle,
+			          &error );
+
+			if( fsext_test_pthread_rwlock_destroy_attempts_before_fail != -1 )
+			{
+				fsext_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 512;
+			}
+			else
+			{
+				/* The functions that print a single file entry return 0 if it could not be read
+				 */
+				FSEXT_TEST_ASSERT_NOT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				number_of_failures++;
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = info_handle_close_input(
+			          info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			result = info_handle_free(
+			          &info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+		 "number_of_failures",
+		 number_of_failures,
+		 0 );
+	}
+	/* Test close and free with a failing read/write lock
+	 */
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_pthread_rwlock_wrlock_attempts_before_fail = 0;
+
+	result = info_handle_close_input(
+	          info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          1,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = notify_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_pthread_rwlock_destroy_attempts_before_fail",
+	 fsext_test_pthread_rwlock_destroy_attempts_before_fail,
+	 -1 );
+
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+	fsext_test_pthread_rwlock_wrlock_attempts_before_fail  = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_RWLOCK ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the info_handle print functions with a failing memcpy and malloc
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_info_handle_copy_failures(
+     void )
+{
+	/* Printing the volume information does not copy any memory
+	 */
+	int (*functions[ 4 ])(info_handle_t *, libcerror_error_t **) = {
+		fsext_test_tools_info_handle_call_file_entries_fprint,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_identifier,
+		fsext_test_tools_info_handle_call_file_entry_fprint_by_path,
+		fsext_test_tools_info_handle_call_file_system_hierarchy_fprint };
+
+	FILE *notify_stream        = NULL;
+	info_handle_t *info_handle = NULL;
+	libcerror_error_t *error   = NULL;
+	int function_index         = 0;
+	int number_of_failures     = 0;
+	int result                 = 0;
+	int test_number            = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_info_failures_image.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	notify_stream = file_stream_open(
+	                 "fsext_test_info_failures.tmp",
+	                 FILE_STREAM_OPEN_WRITE );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "notify_stream",
+	 notify_stream );
+
+	/* Test every memcpy failing while printing
+	 */
+	for( function_index = 0;
+	     function_index < 4;
+	     function_index++ )
+	{
+		number_of_failures = 0;
+
+		for( test_number = 0;
+		     test_number < 512;
+		     test_number++ )
+		{
+			result = info_handle_initialize(
+			          &info_handle,
+			          1,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			info_handle->notify_stream = notify_stream;
+
+			result = info_handle_open_input(
+			          info_handle,
+			          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			fsext_test_memcpy_attempts_before_fail = test_number;
+
+			result = functions[ function_index ](
+			          info_handle,
+			          &error );
+
+			if( fsext_test_memcpy_attempts_before_fail != -1 )
+			{
+				fsext_test_memcpy_attempts_before_fail = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 512;
+			}
+			else
+			{
+				/* The functions that print a single file entry return 0 if it could not be read
+				 */
+				FSEXT_TEST_ASSERT_NOT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				number_of_failures++;
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = info_handle_close_input(
+			          info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			result = info_handle_free(
+			          &info_handle,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+		 "number_of_failures",
+		 number_of_failures,
+		 0 );
+	}
+	/* Test every malloc failing while printing inode 16, which has a deletion time
+	 */
+	number_of_failures = 0;
+
+	for( test_number = 0;
+	     test_number < 512;
+	     test_number++ )
+	{
+		result = info_handle_initialize(
+		          &info_handle,
+		          1,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		info_handle->notify_stream = notify_stream;
+
+		result = info_handle_open_input(
+		          info_handle,
+		          _SYSTEM_STRING( "fsext_test_info_failures_image.tmp" ),
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_malloc_attempts_before_fail = test_number;
+
+		result = info_handle_file_entry_fprint_by_identifier(
+		          info_handle,
+		          16,
+		          &error );
+
+		if( fsext_test_malloc_attempts_before_fail != -1 )
+		{
+			fsext_test_malloc_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			test_number = 512;
+		}
+		else
+		{
+			/* Not every allocation made by the C library functions is required to succeed
+			 */
+			if( result != 1 )
+			{
+				number_of_failures++;
+			}
+		}
+		libcerror_error_free(
+		 &error );
+
+		result = info_handle_close_input(
+		          info_handle,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = info_handle_free(
+		          &info_handle,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+	 "number_of_failures",
+	 number_of_failures,
+	 0 );
+
+	/* Clean up
+	 */
+	result = file_stream_close(
+	          notify_stream );
+
+	notify_stream = NULL;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_memcpy_attempts_before_fail = -1;
+	fsext_test_malloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( notify_stream != NULL )
+	{
+		file_stream_close(
+		 notify_stream );
+	}
+	remove(
+	 "fsext_test_info_failures.tmp" );
+
+	remove(
+	 "fsext_test_info_failures_image.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -2028,6 +3704,58 @@ int main(
 	FSEXT_TEST_RUN(
 	 "info_handle_operations",
 	 fsext_test_tools_info_handle_operations );
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_lock_failures",
+	 fsext_test_tools_info_handle_lock_failures );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_malloc_failures",
+	 fsext_test_tools_info_handle_malloc_failures );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_missing_values",
+	 fsext_test_tools_info_handle_missing_values );
+
+#endif
+
+	FSEXT_TEST_RUN(
+	 "info_handle_read_failure",
+	 fsext_test_tools_info_handle_read_failure );
+
+#if defined( FSEXT_TEST_FUNCTION_HOOKS )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_free_fclose_failure",
+	 fsext_test_tools_info_handle_free_fclose_failure );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_destroy_failures",
+	 fsext_test_tools_info_handle_destroy_failures );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "info_handle_copy_failures",
+	 fsext_test_tools_info_handle_copy_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

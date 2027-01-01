@@ -36,6 +36,8 @@
 #include "fsext_test_memory.h"
 #include "fsext_test_unused.h"
 
+#include "../libfsext/libfsext_libcdata.h"
+#include "../libfsext/libfsext_extent.h"
 #include "../libfsext/libfsext_block_vector.h"
 #include "../libfsext/libfsext_inode.h"
 #include "../libfsext/libfsext_io_handle.h"
@@ -820,6 +822,374 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_block_vector_initialize function with extents that exceed the maximum offset and size
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_vector_invalid_extents(
+     void )
+{
+	libcerror_error_t *error        = NULL;
+	libfdata_vector_t *block_vector = NULL;
+	libfsext_extent_t *extent       = NULL;
+	libfsext_inode_t *inode         = NULL;
+	libfsext_io_handle_t *io_handle = NULL;
+	int entry_index                 = -1;
+	int result                      = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          inode->data_extents_array,
+	          &entry_index,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size = 4096;
+	inode->data_size      = 4096;
+
+	/* Test a physical block number that exceeds the maximum offset,
+	 * the offset would wrap around to 4096 without the check
+	 */
+	extent->physical_block_number = ( (uint64_t) 1 << 52 ) + 1;
+	extent->number_of_blocks      = 1;
+
+	result = libfsext_block_vector_initialize(
+	          &block_vector,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a number of blocks that exceeds the maximum size,
+	 * the size would wrap around to 4096 without the check
+	 */
+	extent->physical_block_number = 1;
+	extent->number_of_blocks      = ( (uint64_t) 1 << 52 ) + 1;
+
+	result = libfsext_block_vector_initialize(
+	          &block_vector,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( block_vector != NULL )
+	{
+		libfdata_vector_free(
+		 &block_vector,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_block_vector_initialize function with missing or sparse extents
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_vector_initialize_invalid_state(
+     void )
+{
+	libcdata_array_t *extents_array = NULL;
+	libcerror_error_t *error        = NULL;
+	libfdata_vector_t *block_vector = NULL;
+	libfsext_extent_t *extent       = NULL;
+	libfsext_inode_t *inode         = NULL;
+	libfsext_io_handle_t *io_handle = NULL;
+	int entry_index                 = 0;
+	int result                      = 0;
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size = 4096;
+	inode->data_size      = 4096;
+
+	/* Test a missing extents array
+	 */
+	extents_array              = inode->data_extents_array;
+	inode->data_extents_array  = NULL;
+
+	result = libfsext_block_vector_initialize(
+	          &block_vector,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	inode->data_extents_array = extents_array;
+
+	/* Test a missing extent
+	 */
+	result = libcdata_array_append_entry(
+	          extents_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_block_vector_initialize(
+	          &block_vector,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test an extent that is not stored
+	 */
+	entry_index = -1;
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          extents_array,
+	          0,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+	entry_index = 0;
+
+
+	extent->number_of_blocks = 1;
+
+	result = libfsext_block_vector_initialize(
+	          &block_vector,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfdata_vector_free(
+	          &block_vector,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( ( inode != NULL )
+	 && ( inode->data_extents_array == NULL ) )
+	{
+		inode->data_extents_array = extents_array;
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( block_vector != NULL )
+	{
+		libfdata_vector_free(
+		 &block_vector,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -846,6 +1216,22 @@ int main(
 	 fsext_test_block_vector_read_element_data );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_vector_initialize_invalid_extents",
+	 fsext_test_block_vector_invalid_extents );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_vector_initialize_invalid_state",
+	 fsext_test_block_vector_initialize_invalid_state );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

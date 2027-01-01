@@ -891,6 +891,209 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_inode_table_initialize function with invalid group descriptors
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_inode_table_initialize_values(
+     void )
+{
+	libcdata_array_t *group_descriptors_array     = NULL;
+	libcerror_error_t *error                      = NULL;
+	libfsext_group_descriptor_t *group_descriptor = NULL;
+	libfsext_inode_table_t *inode_table           = NULL;
+	libfsext_io_handle_t *io_handle               = NULL;
+	libfsext_superblock_t *superblock             = NULL;
+	int entry_index                               = 0;
+	int result                                    = 0;
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_initialize(
+	          &group_descriptors_array,
+	          0,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	superblock->block_size                       = 1024;
+	superblock->number_of_inodes_per_block_group = 16;
+
+	/* Test a missing group descriptor
+	 */
+	result = libcdata_array_append_entry(
+	          group_descriptors_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_table_initialize(
+	          &inode_table,
+	          128,
+	          io_handle,
+	          superblock,
+	          group_descriptors_array,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test an inode table block number that exceeds the maximum offset,
+	 * the offset would wrap around to 1024 without the check
+	 */
+	entry_index = -1;
+
+	result = libfsext_group_descriptor_initialize(
+	          &group_descriptor,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          group_descriptors_array,
+	          0,
+	          (intptr_t *) group_descriptor,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+	entry_index = 0;
+
+
+	group_descriptor->inode_table_block_number = ( (uint64_t) 1 << 54 ) + 1;
+
+	result = libfsext_inode_table_initialize(
+	          &inode_table,
+	          128,
+	          io_handle,
+	          superblock,
+	          group_descriptors_array,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libcdata_array_free(
+	          &group_descriptors_array,
+	          (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_group_descriptor_free,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( group_descriptor != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_group_descriptor_free(
+		 &group_descriptor,
+		 NULL );
+	}
+	if( inode_table != NULL )
+	{
+		libfsext_inode_table_free(
+		 &inode_table,
+		 NULL );
+	}
+	if( group_descriptors_array != NULL )
+	{
+		libcdata_array_free(
+		 &group_descriptors_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_group_descriptor_free,
+		 NULL );
+	}
+	if( superblock != NULL )
+	{
+		libfsext_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -921,6 +1124,14 @@ int main(
 	 fsext_test_inode_table_get_inode_by_number );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_inode_table_initialize_values",
+	 fsext_test_inode_table_initialize_values );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

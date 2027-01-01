@@ -35,6 +35,11 @@
 #include "fsext_test_memory.h"
 #include "fsext_test_unused.h"
 
+#include "../libfsext/libfsext_extent.h"
+#include "../libfsext/libfsext_data_blocks.h"
+#include "../libfsext/libfsext_io_handle.h"
+#include "../libfsext/libfsext_inode.h"
+#include "../libfsext/libfsext_libcdata.h"
 #include "../libfsext/libfsext_definitions.h"
 #include "../libfsext/libfsext_directory.h"
 #include "../libfsext/libfsext_directory_entry.h"
@@ -1682,6 +1687,882 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the directory functions with invalid inline data, a missing entries array
+ * and failing memory allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_invalid_values(
+     void )
+{
+	/* Parent inode number followed by an entry with a size of 4, which is smaller than its header
+	 */
+	uint8_t inline_data[ 16 ] = {
+		0x02, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x04, 0x00, 0x01, 0x01, 'a', 0x00, 0x00, 0x00 };
+
+	libcdata_array_t *entries_array             = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfsext_directory_t *directory             = NULL;
+	libfsext_directory_entry_t *directory_entry = NULL;
+	int number_of_entries                       = 0;
+	int result                                  = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_directory_initialize(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	result = libfsext_directory_read_inline_data(
+	          directory,
+	          inline_data,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	entries_array            = directory->entries_array;
+	directory->entries_array = NULL;
+
+	result = libfsext_directory_get_number_of_entries(
+	          directory,
+	          &number_of_entries,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_directory_get_entry_by_index(
+	          directory,
+	          0,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_directory_get_entry_by_utf8_name(
+	          directory,
+	          (const uint8_t *) "a",
+	          1,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	directory->entries_array = entries_array;
+
+	/* Clean up
+	 */
+	result = libfsext_directory_free(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( ( directory != NULL )
+	 && ( directory->entries_array == NULL ) )
+	{
+		directory->entries_array = entries_array;
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory != NULL )
+	{
+		libfsext_directory_free(
+		 &directory,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+/* Tests the libfsext_directory_read_block_data function with failing memory allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_read_block_data_memory_failures(
+     void )
+{
+	/* The entries ".", "..", "a" and "b"
+	 */
+	uint8_t data[ 64 ] = {
+		0x02, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x01, 0x02, '.', 0x00, 0x00, 0x00,
+		0x02, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x02, 0x02, '.', '.', 0x00, 0x00,
+		0x0c, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x01, 0x01, 'a', 0x00, 0x00, 0x00,
+		0x0d, 0x00, 0x00, 0x00, 0x1c, 0x00, 0x01, 0x01, 'b', 0x00, 0x00, 0x00 };
+
+	libcerror_error_t *error        = NULL;
+	libfsext_directory_t *directory = NULL;
+	uint32_t directory_entry_index  = 0;
+	int counter_index               = 0;
+	int number_of_entries           = 0;
+	int result                      = 0;
+	int test_number                 = 0;
+
+	int *attempts_before_fail[ 2 ] = {
+		&fsext_test_malloc_attempts_before_fail,
+		&fsext_test_realloc_attempts_before_fail };
+
+	/* Test every malloc and realloc failing
+	 */
+	for( counter_index = 0;
+	     counter_index < 2;
+	     counter_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 1024;
+		     test_number++ )
+		{
+			result = libfsext_directory_initialize(
+			          &directory,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			directory_entry_index = 0;
+
+			*( attempts_before_fail[ counter_index ] ) = test_number;
+
+			result = libfsext_directory_read_block_data(
+			          directory,
+			          data,
+			          64,
+			          &directory_entry_index,
+			          &error );
+
+			if( *( attempts_before_fail[ counter_index ] ) != -1 )
+			{
+				*( attempts_before_fail[ counter_index ] ) = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				result = libfsext_directory_get_number_of_entries(
+				          directory,
+				          &number_of_entries,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "number_of_entries",
+				 number_of_entries,
+				 2 );
+
+				test_number = 1024;
+			}
+			else
+			{
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = libfsext_directory_free(
+			          &directory,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	return( 1 );
+
+on_error:
+	fsext_test_malloc_attempts_before_fail  = -1;
+	fsext_test_realloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory != NULL )
+	{
+		libfsext_directory_free(
+		 &directory,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the directory read functions with inline data, failing memory allocations and invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_read_inline_data_failures(
+     void )
+{
+	int *attempts_before_fail[ 2 ] = {
+		&fsext_test_malloc_attempts_before_fail,
+		&fsext_test_realloc_attempts_before_fail };
+
+	uint8_t inline_data[ 60 ];
+	uint16_t utf16_name[ 1 ]                    = { 'a' };
+
+	libcdata_array_t *entries_array             = NULL;
+	libcerror_error_t *error                    = NULL;
+	libfsext_directory_t *directory             = NULL;
+	libfsext_directory_entry_t *directory_entry = NULL;
+	libfsext_inode_t *inode                     = NULL;
+	libfsext_io_handle_t *io_handle             = NULL;
+	int counter_index                           = 0;
+	int result                                  = 0;
+	int test_number                             = 0;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "inline_data",
+	 memory_set(
+	  inline_data,
+	  0,
+	  60 ) );
+
+	/* The parent inode number followed by 2 entries
+	 */
+	inline_data[ 0 ]  = 0x02;
+	inline_data[ 4 ]  = 0x0c;
+	inline_data[ 8 ]  = 0x0c;
+	inline_data[ 10 ] = 0x01;
+	inline_data[ 12 ] = 'a';
+	inline_data[ 16 ] = 0x0d;
+	inline_data[ 20 ] = 0x2c;
+	inline_data[ 22 ] = 0x01;
+	inline_data[ 24 ] = 'b';
+
+	/* Test every memory allocation failing
+	 */
+	for( counter_index = 0;
+	     counter_index < 2;
+	     counter_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 128;
+		     test_number++ )
+		{
+			result = libfsext_directory_initialize(
+			          &directory,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+
+			*( attempts_before_fail[ counter_index ] ) = test_number;
+
+			result = libfsext_directory_read_inline_data(
+			          directory,
+			          inline_data,
+			          60,
+			          &error );
+
+			if( *( attempts_before_fail[ counter_index ] ) != -1 )
+			{
+				*( attempts_before_fail[ counter_index ] ) = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 128;
+			}
+			else
+			{
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = libfsext_directory_free(
+			          &directory,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Test an entry index that is out of bounds
+	 */
+	result = libfsext_directory_initialize(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_read_inline_data(
+	          directory,
+	          inline_data,
+	          60,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_get_entry_by_index(
+	          directory,
+	          99,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a missing entries array
+	 */
+	entries_array            = directory->entries_array;
+	directory->entries_array = NULL;
+
+	result = libfsext_directory_get_entry_by_utf16_name(
+	          directory,
+	          utf16_name,
+	          1,
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	directory->entries_array = entries_array;
+
+	result = libfsext_directory_free(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test an inode with inline data that cannot be read
+	 */
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_initialize(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version = 4;
+	io_handle->block_size     = 1024;
+	inode->file_mode          = LIBFSEXT_FILE_TYPE_DIRECTORY;
+	inode->flags              = LIBFSEXT_INODE_FLAG_INLINE_DATA;
+	inode->data_size          = 60;
+
+	/* A directory entry with a size of 4 is smaller than its header
+	 */
+	inode->data_reference[ 8 ] = 0x04;
+
+	result = libfsext_directory_read_file_io_handle(
+	          directory,
+	          io_handle,
+	          NULL,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_directory_free(
+	          &directory,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( ( directory != NULL )
+	 && ( directory->entries_array == NULL ) )
+	{
+		directory->entries_array = entries_array;
+	}
+	fsext_test_malloc_attempts_before_fail  = -1;
+	fsext_test_realloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory != NULL )
+	{
+		libfsext_directory_free(
+		 &directory,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests reading directories and data blocks with blocks that cannot be cleared
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_read_block_free_failures(
+     void )
+{
+	uint8_t image_data[ 64 ];
+
+	libbfio_handle_t *file_io_handle = NULL;
+	libcdata_array_t *extents_array  = NULL;
+	libcerror_error_t *error         = NULL;
+	libfsext_directory_t *directory  = NULL;
+	libfsext_extent_t *extent        = NULL;
+	libfsext_inode_t *inode          = NULL;
+	libfsext_io_handle_t *io_handle  = NULL;
+	int entry_index                  = -1;
+	int result                       = 0;
+	int test_number                  = 0;
+
+	/* Block 1 contains block numbers of which the first is 2
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "image_data",
+	 memory_set(
+	  image_data,
+	  0,
+	  64 ) );
+
+	image_data[ 16 ] = 0x02;
+
+	/* Directory block with a single entry
+	 */
+	image_data[ 32 ] = 0x0c;
+	image_data[ 36 ] = 0x10;
+
+	result = fsext_test_open_file_io_handle(
+	          &file_io_handle,
+	          image_data,
+	          64,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version = 2;
+	io_handle->block_size     = 16;
+
+	/* Test every memset failing, which includes clearing the block data when freed
+	 */
+	for( test_number = 0;
+	     test_number < 512;
+	     test_number++ )
+	{
+		result = libcdata_array_initialize(
+		          &extents_array,
+		          0,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memset_attempts_before_fail = test_number;
+
+		result = libfsext_data_blocks_read_file_io_handle(
+		          extents_array,
+		          io_handle,
+		          file_io_handle,
+		          1,
+		          1,
+		          1,
+		          &error );
+
+		if( fsext_test_memset_attempts_before_fail != -1 )
+		{
+			fsext_test_memset_attempts_before_fail = -1;
+
+			test_number = 512;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+		}
+		libcerror_error_free(
+		 &error );
+
+		result = libcdata_array_free(
+		          &extents_array,
+		          (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_extent_free,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	inode->file_mode = LIBFSEXT_FILE_TYPE_DIRECTORY;
+	inode->data_size = 16;
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          inode->data_extents_array,
+	          &entry_index,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	extent->physical_block_number = 2;
+	extent->number_of_blocks      = 1;
+
+	/* Test every memset failing, which includes clearing the block data when freed
+	 */
+	for( test_number = 0;
+	     test_number < 512;
+	     test_number++ )
+	{
+		result = libfsext_directory_initialize(
+		          &directory,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memset_attempts_before_fail = test_number;
+
+		result = libfsext_directory_read_file_io_handle(
+		          directory,
+		          io_handle,
+		          file_io_handle,
+		          inode,
+		          &error );
+
+		if( fsext_test_memset_attempts_before_fail != -1 )
+		{
+			fsext_test_memset_attempts_before_fail = -1;
+
+			test_number = 512;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+		}
+		libcerror_error_free(
+		 &error );
+
+		result = libfsext_directory_free(
+		          &directory,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fsext_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	fsext_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( directory != NULL )
+	{
+		libfsext_directory_free(
+		 &directory,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( extents_array != NULL )
+	{
+		libcdata_array_free(
+		 &extents_array,
+		 (int (*)(intptr_t **, libcerror_error_t **)) &libfsext_extent_free,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	if( file_io_handle != NULL )
+	{
+		fsext_test_close_file_io_handle(
+		 &file_io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1952,6 +2833,38 @@ int main(
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_invalid_values",
+	 fsext_test_directory_invalid_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_read_block_data_memory_failures",
+	 fsext_test_directory_read_block_data_memory_failures );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_read_inline_data_failures",
+	 fsext_test_directory_read_inline_data_failures );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_read_block_free_failures",
+	 fsext_test_directory_read_block_free_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

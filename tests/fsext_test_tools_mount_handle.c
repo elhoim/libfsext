@@ -32,9 +32,14 @@
 #include "fsext_test_libcerror.h"
 #include "fsext_test_macros.h"
 #include "fsext_test_memory.h"
+#include "fsext_test_rwlock.h"
 #include "fsext_test_tools_image.h"
 #include "fsext_test_unused.h"
 
+#include "../fsexttools/mount_file_system.h"
+#include "../fsexttools/mount_file_entry.h"
+#include "../libfsext/libfsext_volume.h"
+#include "../libfsext/libfsext_io_handle.h"
 #include "../fsexttools/mount_handle.h"
 
 #if defined( WINAPI ) || defined( __MINGW32__ )
@@ -847,6 +852,328 @@ on_error:
 	return( 0 );
 }
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the mount_handle functions with missing internal values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_mount_handle_missing_values(
+     void )
+{
+	libcerror_error_t *error                    = NULL;
+	libfsext_internal_volume_t *internal_volume = NULL;
+	libfsext_io_handle_t *io_handle             = NULL;
+	libfsext_volume_t *fsext_volume             = NULL;
+	mount_file_system_t *file_system            = NULL;
+	mount_handle_t *mount_handle                = NULL;
+	int result                                  = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_mount_handle_failures.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test open with a missing file system
+	 */
+	file_system               = mount_handle->file_system;
+	mount_handle->file_system = NULL;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "fsext_test_mount_handle_failures.tmp" ),
+	          &error );
+
+	mount_handle->file_system = file_system;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test open with a volume offset that cannot be set
+	 */
+	mount_handle->volume_offset = -1;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "fsext_test_mount_handle_failures.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	mount_handle->volume_offset = 0;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "fsext_test_mount_handle_failures.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_get_volume(
+	          mount_handle->file_system,
+	          &fsext_volume,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test signal abort and close with missing internal values
+	 */
+	internal_volume            = (libfsext_internal_volume_t *) fsext_volume;
+	io_handle                  = internal_volume->io_handle;
+	internal_volume->io_handle = NULL;
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	internal_volume->io_handle = io_handle;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	mount_handle->file_system  = NULL;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	mount_handle->file_system = file_system;
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "fsext_test_mount_handle_failures.tmp" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_close(
+		 mount_handle,
+		 NULL );
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	remove(
+	 "fsext_test_mount_handle_failures.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+/* Tests the mount_file_entry_free function with a failing read/write lock
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_mount_handle_lock_failures(
+     void )
+{
+	libcerror_error_t *error       = NULL;
+	mount_file_entry_t *file_entry = NULL;
+	mount_handle_t *mount_handle   = NULL;
+	int result                     = 0;
+
+	result = fsext_test_tools_write_ext4_image_file(
+	          "fsext_test_mount_handle_lock.tmp" );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "fsext_test_mount_handle_lock.tmp" ),
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_get_file_entry_by_path(
+	          mount_handle,
+	          _SYSTEM_STRING( "/" ),
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_pthread_rwlock_destroy_attempts_before_fail",
+	 fsext_test_pthread_rwlock_destroy_attempts_before_fail,
+	 -1 );
+
+	/* Clean up
+	 */
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "fsext_test_mount_handle_lock.tmp" );
+
+	return( 1 );
+
+on_error:
+	fsext_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_close(
+		 mount_handle,
+		 NULL );
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	remove(
+	 "fsext_test_mount_handle_lock.tmp" );
+
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_RWLOCK ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -873,6 +1200,22 @@ int main(
 	FSEXT_TEST_RUN(
 	 "mount_handle_operations",
 	 fsext_test_tools_mount_handle_operations );
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "mount_handle_missing_values",
+	 fsext_test_tools_mount_handle_missing_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+	FSEXT_TEST_RUN(
+	 "mount_handle_lock_failures",
+	 fsext_test_tools_mount_handle_lock_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

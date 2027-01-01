@@ -544,6 +544,64 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests reading a sparse segment with a failing memset
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_data_handle_read_sparse_segment_data_memory_failures(
+     void )
+{
+	uint8_t segment_data[ 16 ];
+
+	libcerror_error_t *error = NULL;
+	ssize_t read_count       = 0;
+
+	fsext_test_memset_attempts_before_fail = 0;
+
+	read_count = libfsext_block_data_handle_read_segment_data(
+	              NULL,
+	              NULL,
+	              0,
+	              0,
+	              segment_data,
+	              16,
+	              LIBFDATA_RANGE_FLAG_IS_SPARSE,
+	              0,
+	              &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_memset_attempts_before_fail",
+	 fsext_test_memset_attempts_before_fail,
+	 -1 );
+
+	return( 1 );
+
+on_error:
+	fsext_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -570,6 +628,14 @@ int main(
 	 fsext_test_block_data_handle_seek_segment_offset );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_data_handle_read_sparse_segment_data_memory_failures",
+	 fsext_test_block_data_handle_read_sparse_segment_data_memory_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 
