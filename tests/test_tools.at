@@ -309,7 +309,9 @@ AT_CHECK([grep 'Unable to copy file entry identifier' stderr], [0], [ignore])
 AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -E 4294967296 ext2.raw], [1], [ignore], [stderr])
 AT_CHECK([grep 'out of bounds' stderr], [0], [ignore])
 
-AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -F /file1 ext2.raw], [0], [stdout])
+dnl The leading / is optional and left out, since MSYS2 changes an argument that
+dnl starts with / into a Windows path
+AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -F file1 ext2.raw], [0], [stdout])
 AT_CHECK([grep 'Size.*: 5' stdout], [0], [ignore])
 
 AT_CHECK([ath_fn_run_fsexttools_binary fsextinfo -H ext2.raw], [0], [stdout])

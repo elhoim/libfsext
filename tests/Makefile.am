@@ -848,7 +848,10 @@ atconfig: $(top_builddir)/config.status
 
 check-build: $(check_PROGRAMS)
 
+# The test programs can rebuild objects in fsexttools, hence link the tools again
+# so that both use the same objects, which is required for code coverage.
 check-local: $(check_AUTOTESTS)
+	(cd $(top_builddir)/fsexttools && $(MAKE) $(AM_MAKEFLAGS))
 	@fail=0; \
 	for test_suite in $(check_AUTOTESTS); do \
 		$(AM_TESTS_ENVIRONMENT) $(SHELL) "./$$test_suite" $(TESTSUITEFLAGS) || fail=1; \
