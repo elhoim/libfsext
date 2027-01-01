@@ -31,6 +31,7 @@ MSVSCPP_FILES = \
 	fsext_test_tools_info_handle/fsext_test_tools_info_handle.vcproj \
 	fsext_test_tools_mount_file_entry/fsext_test_tools_mount_file_entry.vcproj \
 	fsext_test_tools_mount_file_system/fsext_test_tools_mount_file_system.vcproj \
+	fsext_test_tools_mount_fuse/fsext_test_tools_mount_fuse.vcproj \
 	fsext_test_tools_mount_handle/fsext_test_tools_mount_handle.vcproj \
 	fsext_test_tools_mount_path_string/fsext_test_tools_mount_path_string.vcproj \
 	fsext_test_tools_output/fsext_test_tools_output.vcproj \

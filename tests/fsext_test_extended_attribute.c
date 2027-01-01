@@ -35,8 +35,10 @@
 #include "fsext_test_libfsext.h"
 #include "fsext_test_macros.h"
 #include "fsext_test_memory.h"
+#include "fsext_test_rwlock.h"
 #include "fsext_test_unused.h"
 
+#include "../libfsext/libfsext_extent.h"
 #include "../libfsext/libfsext_attribute_values.h"
 #include "../libfsext/libfsext_extended_attribute.h"
 #include "../libfsext/libfsext_group_descriptor.h"
@@ -1644,6 +1646,1022 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+/* Calls libfsext_extended_attribute_get_utf8_name_size for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_utf8_name_size(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	size_t string_size = 0;
+
+	return( libfsext_extended_attribute_get_utf8_name_size(
+	         extended_attribute,
+	         &string_size,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_utf8_name for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_utf8_name(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	uint8_t string[ 128 ] = { 0 };
+
+	return( libfsext_extended_attribute_get_utf8_name(
+	         extended_attribute,
+	         string,
+	         128,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_utf16_name_size for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_utf16_name_size(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	size_t string_size = 0;
+
+	return( libfsext_extended_attribute_get_utf16_name_size(
+	         extended_attribute,
+	         &string_size,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_utf16_name for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_utf16_name(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	uint16_t string[ 128 ] = { 0 };
+
+	return( libfsext_extended_attribute_get_utf16_name(
+	         extended_attribute,
+	         string,
+	         128,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_read_buffer for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_read_buffer(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	uint8_t buffer[ 16 ] = { 0 };
+	ssize_t result = 0;
+
+	result = libfsext_extended_attribute_read_buffer(
+	          extended_attribute,
+	          buffer,
+	          16,
+	          error );
+
+	return( (int) result );
+}
+
+/* Calls libfsext_extended_attribute_read_buffer_at_offset for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_read_buffer_at_offset(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	uint8_t buffer[ 16 ] = { 0 };
+	ssize_t result = 0;
+
+	result = libfsext_extended_attribute_read_buffer_at_offset(
+	          extended_attribute,
+	          buffer,
+	          16,
+	          0,
+	          error );
+
+	return( (int) result );
+}
+
+/* Calls libfsext_extended_attribute_seek_offset for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_seek_offset(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	off64_t result = 0;
+
+	result = libfsext_extended_attribute_seek_offset(
+	          extended_attribute,
+	          0,
+	          SEEK_SET,
+	          error );
+
+	return( (int) result );
+}
+
+/* Calls libfsext_extended_attribute_get_offset for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_offset(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	off64_t offset = 0;
+
+	return( libfsext_extended_attribute_get_offset(
+	         extended_attribute,
+	         &offset,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_size for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_size(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	size64_t size = 0;
+
+	return( libfsext_extended_attribute_get_size(
+	         extended_attribute,
+	         &size,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_number_of_extents for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_number_of_extents(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	int number_of_extents = 0;
+
+	return( libfsext_extended_attribute_get_number_of_extents(
+	         extended_attribute,
+	         &number_of_extents,
+	         error ) );
+}
+
+/* Calls libfsext_extended_attribute_get_extent_by_index for the failure tests
+ * Returns the result of the function
+ */
+int fsext_test_extended_attribute_call_get_extent_by_index(
+     libfsext_extended_attribute_t *extended_attribute,
+     libcerror_error_t **error )
+{
+	off64_t extent_offset = 0;
+	size64_t extent_size  = 0;
+	uint32_t extent_flags = 0;
+
+	return( libfsext_extended_attribute_get_extent_by_index(
+	         extended_attribute,
+	         0,
+	         &extent_offset,
+	         &extent_size,
+	         &extent_flags,
+	         error ) );
+}
+
+/* Tests the extended attribute functions with a failing read/write lock
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_extended_attribute_lock_failures(
+     void )
+{
+	libcerror_error_t *error                          = NULL;
+	libfsext_attribute_values_t *attribute_values     = NULL;
+	libfsext_extended_attribute_t *extended_attribute = NULL;
+	libfsext_extent_t *extent                         = NULL;
+	libfsext_io_handle_t *io_handle                   = NULL;
+	int entry_index                                   = -1;
+	int function_index                                = 0;
+	int lock_function_index                           = 0;
+	int number_of_failures                            = 0;
+	int number_of_extents                             = 0;
+	int result                                        = 0;
+	int test_number                                   = 0;
+
+	int *attempts_before_fail[ 3 ] = {
+		&fsext_test_pthread_rwlock_rdlock_attempts_before_fail,
+		&fsext_test_pthread_rwlock_wrlock_attempts_before_fail,
+		&fsext_test_pthread_rwlock_unlock_attempts_before_fail };
+
+	int (*functions[ 11 ])(libfsext_extended_attribute_t *, libcerror_error_t **) = {
+		fsext_test_extended_attribute_call_get_utf8_name_size,
+		fsext_test_extended_attribute_call_get_utf8_name,
+		fsext_test_extended_attribute_call_get_utf16_name_size,
+		fsext_test_extended_attribute_call_get_utf16_name,
+		fsext_test_extended_attribute_call_read_buffer,
+		fsext_test_extended_attribute_call_read_buffer_at_offset,
+		fsext_test_extended_attribute_call_seek_offset,
+		fsext_test_extended_attribute_call_get_offset,
+		fsext_test_extended_attribute_call_get_size,
+		fsext_test_extended_attribute_call_get_number_of_extents,
+		fsext_test_extended_attribute_call_get_extent_by_index };
+
+	/* Initialize test
+	 */
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->format_version = 4;
+	io_handle->block_size     = 1024;
+
+	result = libfsext_attribute_values_initialize(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_read_data(
+	          attribute_values,
+	          fsext_test_extended_attribute_entry_data1,
+	          24,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	attribute_values->value_data = (uint8_t *) memory_allocate(
+	                                            16 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "attribute_values->value_data",
+	 attribute_values->value_data );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "value_data",
+	 memory_copy(
+	  attribute_values->value_data,
+	  fsext_test_extended_attribute_value_data1,
+	  16 ) );
+
+	result = libfsext_extended_attribute_initialize(
+	          &extended_attribute,
+	          io_handle,
+	          NULL,
+	          NULL,
+	          attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Add an extent, since a value that is stored inline does not have any
+	 */
+	result = libfsext_extended_attribute_get_number_of_extents(
+	          extended_attribute,
+	          &number_of_extents,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          ( (libfsext_internal_extended_attribute_t *) extended_attribute )->data_extents_array,
+	          &entry_index,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test error cases
+	 */
+	for( function_index = 0;
+	     function_index < 11;
+	     function_index++ )
+	{
+		number_of_failures = 0;
+
+		for( lock_function_index = 0;
+		     lock_function_index < 3;
+		     lock_function_index++ )
+		{
+			/* Fail every successive call of the read/write lock function
+			 */
+			for( test_number = 0;
+			     test_number < 64;
+			     test_number++ )
+			{
+				*( attempts_before_fail[ lock_function_index ] ) = test_number;
+
+				result = functions[ function_index ](
+				          extended_attribute,
+				          &error );
+
+				if( *( attempts_before_fail[ lock_function_index ] ) != -1 )
+				{
+					*( attempts_before_fail[ lock_function_index ] ) = -1;
+
+					FSEXT_TEST_ASSERT_NOT_EQUAL_INT(
+					 "result",
+					 result,
+					 -1 );
+
+					libcerror_error_free(
+					 &error );
+
+					break;
+				}
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+
+				libcerror_error_free(
+				 &error );
+
+				number_of_failures++;
+			}
+		}
+		/* Every function should have failed to grab and to release the lock
+		 */
+		FSEXT_TEST_ASSERT_GREATER_THAN_INT(
+		 "number_of_failures",
+		 number_of_failures,
+		 1 );
+	}
+
+	/* Clean up
+	 */
+	result = libfsext_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_free(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fsext_test_pthread_rwlock_rdlock_attempts_before_fail = -1;
+	fsext_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+	fsext_test_pthread_rwlock_unlock_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsext_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( attribute_values != NULL )
+	{
+		libfsext_attribute_values_free(
+		 &attribute_values,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_RWLOCK ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the extended attribute data functions with missing attribute values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_extended_attribute_missing_attribute_values(
+     void )
+{
+	uint8_t buffer[ 16 ];
+
+	libcerror_error_t *error                                            = NULL;
+	libfsext_attribute_values_t *attribute_values                       = NULL;
+	libfsext_extended_attribute_t *extended_attribute                   = NULL;
+	libfsext_internal_extended_attribute_t *internal_extended_attribute = NULL;
+	libfsext_io_handle_t *io_handle                                     = NULL;
+	size64_t extent_size                                                = 0;
+	off64_t extent_offset                                               = 0;
+	ssize_t read_count                                                  = 0;
+	uint32_t extent_flags                                               = 0;
+	int number_of_extents                                               = 0;
+	int result                                                          = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_initialize(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extended_attribute_initialize(
+	          &extended_attribute,
+	          io_handle,
+	          NULL,
+	          NULL,
+	          attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_extended_attribute                   = (libfsext_internal_extended_attribute_t *) extended_attribute;
+	internal_extended_attribute->attribute_values = NULL;
+
+	/* Test error cases
+	 */
+	read_count = libfsext_extended_attribute_read_buffer(
+	              extended_attribute,
+	              buffer,
+	              16,
+	              &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsext_extended_attribute_read_buffer_at_offset(
+	              extended_attribute,
+	              buffer,
+	              16,
+	              0,
+	              &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	read_count = libfsext_extended_attribute_seek_offset(
+	              extended_attribute,
+	              0,
+	              SEEK_SET,
+	              &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_SSIZE(
+	 "read_count",
+	 read_count,
+	 (ssize_t) -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_extended_attribute_get_number_of_extents(
+	          extended_attribute,
+	          &number_of_extents,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          0,
+	          &extent_offset,
+	          &extent_size,
+	          &extent_flags,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_extended_attribute_get_offset(
+	          extended_attribute,
+	          &extent_offset,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_free(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsext_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( attribute_values != NULL )
+	{
+		libfsext_attribute_values_free(
+		 &attribute_values,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests creating the data stream of an extended attribute with failing memory functions and invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_extended_attribute_data_stream_failures(
+     void )
+{
+	int *attempts_before_fail[ 2 ] = {
+		&fsext_test_malloc_attempts_before_fail,
+		&fsext_test_realloc_attempts_before_fail };
+
+	libcerror_error_t *error                                            = NULL;
+	libfsext_attribute_values_t *attribute_values                       = NULL;
+	libfsext_extended_attribute_t *extended_attribute                   = NULL;
+	libfsext_extent_t *extent                                           = NULL;
+	libfsext_internal_extended_attribute_t *internal_extended_attribute = NULL;
+	libfsext_io_handle_t *io_handle                                     = NULL;
+	size64_t extent_size                                                = 0;
+	off64_t extent_offset                                               = 0;
+	uint32_t extent_flags                                               = 0;
+	int counter_index                                                   = 0;
+	int entry_index                                                     = -1;
+	int number_of_extents                                               = 0;
+	int result                                                          = 0;
+	int test_number                                                     = 0;
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_initialize(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_read_data(
+	          attribute_values,
+	          fsext_test_extended_attribute_entry_data1,
+	          24,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	attribute_values->value_data = (uint8_t *) memory_allocate(
+	                                            16 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "attribute_values->value_data",
+	 attribute_values->value_data );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "value_data",
+	 memory_set(
+	  attribute_values->value_data,
+	  0,
+	  16 ) );
+
+	io_handle->format_version = 4;
+	io_handle->block_size     = 1024;
+
+	/* Test every memory allocation failing while creating the data stream
+	 */
+	for( counter_index = 0;
+	     counter_index < 2;
+	     counter_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 128;
+		     test_number++ )
+		{
+			result = libfsext_extended_attribute_initialize(
+			          &extended_attribute,
+			          io_handle,
+			          NULL,
+			          NULL,
+			          attribute_values,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+			*( attempts_before_fail[ counter_index ] ) = test_number;
+
+			result = libfsext_extended_attribute_get_number_of_extents(
+			          extended_attribute,
+			          &number_of_extents,
+			          &error );
+
+			if( *( attempts_before_fail[ counter_index ] ) != -1 )
+			{
+				*( attempts_before_fail[ counter_index ] ) = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 128;
+			}
+			else
+			{
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+			}
+			libcerror_error_free(
+			 &error );
+
+			result = libfsext_extended_attribute_free(
+			          &extended_attribute,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+	}
+	/* Test an extent with a block size that is out of bounds
+	 */
+	result = libfsext_extended_attribute_initialize(
+	          &extended_attribute,
+	          io_handle,
+	          NULL,
+	          NULL,
+	          attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extended_attribute_get_number_of_extents(
+	          extended_attribute,
+	          &number_of_extents,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	internal_extended_attribute = (libfsext_internal_extended_attribute_t *) extended_attribute;
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          internal_extended_attribute->data_extents_array,
+	          &entry_index,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size = 0;
+
+	result = libfsext_extended_attribute_get_extent_by_index(
+	          extended_attribute,
+	          0,
+	          &extent_offset,
+	          &extent_size,
+	          &extent_flags,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a value that is stored in an inode that cannot be read
+	 */
+	attribute_values->value_data_inode_number = 12;
+
+	result = libfsext_extended_attribute_initialize(
+	          &extended_attribute,
+	          io_handle,
+	          NULL,
+	          NULL,
+	          attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extended_attribute_get_number_of_extents(
+	          extended_attribute,
+	          &number_of_extents,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test the size with missing attribute values
+	 */
+	internal_extended_attribute                   = (libfsext_internal_extended_attribute_t *) extended_attribute;
+	internal_extended_attribute->attribute_values = NULL;
+
+	result = libfsext_extended_attribute_get_size(
+	          extended_attribute,
+	          &extent_size,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_extended_attribute_free(
+	          &extended_attribute,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_attribute_values_free(
+	          &attribute_values,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fsext_test_malloc_attempts_before_fail  = -1;
+	fsext_test_realloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( extended_attribute != NULL )
+	{
+		libfsext_extended_attribute_free(
+		 &extended_attribute,
+		 NULL );
+	}
+	if( attribute_values != NULL )
+	{
+		libfsext_attribute_values_free(
+		 &attribute_values,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1676,6 +2694,30 @@ int main(
 	FSEXT_TEST_RUN(
 	 "libfsext_extended_attribute_values_modes",
 	 fsext_test_extended_attribute_values_modes );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_RWLOCK )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_extended_attribute_lock_failures",
+	 fsext_test_extended_attribute_lock_failures );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_extended_attribute_missing_attribute_values",
+	 fsext_test_extended_attribute_missing_attribute_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_extended_attribute_data_stream_failures",
+	 fsext_test_extended_attribute_data_stream_failures );
 
 #endif
 

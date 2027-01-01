@@ -168,6 +168,73 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_block_data_check_empty function with differences at every position and alignment
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_data_check_empty_alignments(
+     void )
+{
+	uint8_t data[ 72 ];
+
+	libcerror_error_t *error = NULL;
+	size_t data_offset       = 0;
+	size_t difference_offset = 0;
+	int result               = 0;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_set(
+	  data,
+	  0,
+	  72 ) );
+
+	for( data_offset = 0;
+	     data_offset < 8;
+	     data_offset++ )
+	{
+		for( difference_offset = data_offset;
+		     difference_offset < ( data_offset + 64 );
+		     difference_offset++ )
+		{
+			data[ difference_offset ] = 1;
+
+			result = libfsext_block_data_check_empty(
+			          &( data[ data_offset ] ),
+			          64,
+			          &error );
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 0 );
+
+			data[ difference_offset ] = 0;
+		}
+		result = libfsext_block_data_check_empty(
+		          &( data[ data_offset ] ),
+		          64,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -190,6 +257,14 @@ int main(
 	 fsext_test_block_data_check_empty );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_data_check_empty_alignments",
+	 fsext_test_block_data_check_empty_alignments );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

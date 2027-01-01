@@ -20,6 +20,7 @@
  */
 
 #include <common.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -33,6 +34,7 @@
 #include "fsext_test_memory.h"
 #include "fsext_test_unused.h"
 
+#include "../libfsext/libfsext_libcdata.h"
 #include "../libfsext/libfsext_block_stream.h"
 #include "../libfsext/libfsext_definitions.h"
 #include "../libfsext/libfsext_extent.h"
@@ -1126,6 +1128,488 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_block_stream_initialize_from_extents function with a missing extent and
+ * extents that exceed the maximum offset and size
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_stream_invalid_extents(
+     void )
+{
+	libcerror_error_t *error        = NULL;
+	libfdata_stream_t *data_stream  = NULL;
+	libfsext_extent_t *extent       = NULL;
+	libfsext_inode_t *inode         = NULL;
+	libfsext_io_handle_t *io_handle = NULL;
+	int entry_index                 = 0;
+	int result                      = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size = 4096;
+	inode->data_size      = 4096;
+
+	/* Test a missing extent
+	 */
+	result = libcdata_array_append_entry(
+	          inode->data_extents_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_block_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	entry_index = -1;
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_set_entry_by_index(
+	          inode->data_extents_array,
+	          0,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+	entry_index = 0;
+
+
+	/* Test a physical block number that exceeds the maximum offset,
+	 * the offset would wrap around to 4096 without the check
+	 */
+	extent->physical_block_number = ( (uint64_t) 1 << 52 ) + 1;
+	extent->number_of_blocks      = 1;
+
+	result = libfsext_block_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a number of blocks that exceeds the maximum size,
+	 * the size would wrap around to 4096 without the check
+	 */
+	extent->physical_block_number = 1;
+	extent->number_of_blocks      = ( (uint64_t) 1 << 52 ) + 1;
+
+	result = libfsext_block_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a data size that exceeds the size of the extents
+	 */
+	extent->number_of_blocks = 1;
+	inode->data_size         = 8192;
+
+	result = libfsext_block_stream_initialize_from_extents(
+	          &data_stream,
+	          io_handle,
+	          inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( data_stream != NULL )
+	{
+		libfdata_stream_free(
+		 &data_stream,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the block stream initialize functions with failing memory allocations
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_stream_initialize_memory_failures(
+     void )
+{
+	int *attempts_before_fail[ 2 ] = {
+		&fsext_test_malloc_attempts_before_fail,
+		&fsext_test_realloc_attempts_before_fail };
+
+	uint8_t inline_data[ 60 ];
+
+	libcerror_error_t *error        = NULL;
+	libfdata_stream_t *data_stream  = NULL;
+	libfsext_extent_t *extent       = NULL;
+	libfsext_inode_t *inode         = NULL;
+	libfsext_io_handle_t *io_handle = NULL;
+	int entry_index                 = -1;
+	int counter_index               = 0;
+	int test_number                 = 0;
+	int result                      = 0;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "inline_data",
+	 memory_set(
+	  inline_data,
+	  0,
+	  60 ) );
+
+	result = libfsext_io_handle_initialize(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_inode_initialize(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_extent_initialize(
+	          &extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          inode->data_extents_array,
+	          &entry_index,
+	          (intptr_t *) extent,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	io_handle->block_size         = 1024;
+	extent->physical_block_number = 1;
+	extent->number_of_blocks      = 1;
+	inode->data_size              = 1024;
+
+	/* Test block streams of extents with a failing memory allocation
+	 */
+	for( counter_index = 0;
+	     counter_index < 2;
+	     counter_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 128;
+		     test_number++ )
+		{
+			*( attempts_before_fail[ counter_index ] ) = test_number;
+
+			result = libfsext_block_stream_initialize_from_extents(
+			          &data_stream,
+			          io_handle,
+			          inode,
+			          &error );
+
+			if( *( attempts_before_fail[ counter_index ] ) != -1 )
+			{
+				*( attempts_before_fail[ counter_index ] ) = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 128;
+			}
+			else
+			{
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+			}
+			libcerror_error_free(
+			 &error );
+
+			if( data_stream != NULL )
+			{
+				result = libfdata_stream_free(
+				          &data_stream,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+	}
+	/* Test block streams of inline data with a failing memory allocation
+	 */
+	inode->flags     = LIBFSEXT_INODE_FLAG_INLINE_DATA;
+	inode->data_size = 100;
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "inode->data_reference",
+	 memory_copy(
+	  inode->data_reference,
+	  inline_data,
+	  60 ) );
+
+	io_handle->format_version = 4;
+
+	for( counter_index = 0;
+	     counter_index < 2;
+	     counter_index++ )
+	{
+		for( test_number = 0;
+		     test_number < 128;
+		     test_number++ )
+		{
+			*( attempts_before_fail[ counter_index ] ) = test_number;
+
+			result = libfsext_block_stream_initialize(
+			          &data_stream,
+			          io_handle,
+			          inode,
+			          inode->data_size,
+			          &error );
+
+			if( *( attempts_before_fail[ counter_index ] ) != -1 )
+			{
+				*( attempts_before_fail[ counter_index ] ) = -1;
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+
+				test_number = 128;
+			}
+			else
+			{
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 -1 );
+
+				FSEXT_TEST_ASSERT_IS_NOT_NULL(
+				 "error",
+				 error );
+			}
+			libcerror_error_free(
+			 &error );
+
+			if( data_stream != NULL )
+			{
+				result = libfdata_stream_free(
+				          &data_stream,
+				          &error );
+
+				FSEXT_TEST_ASSERT_EQUAL_INT(
+				 "result",
+				 result,
+				 1 );
+			}
+		}
+	}
+	result = libfsext_inode_free(
+	          &inode,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_io_handle_free(
+	          &io_handle,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	fsext_test_malloc_attempts_before_fail  = -1;
+	fsext_test_realloc_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( ( extent != NULL )
+	 && ( entry_index == -1 ) )
+	{
+		libfsext_extent_free(
+		 &extent,
+		 NULL );
+	}
+	if( data_stream != NULL )
+	{
+		libfdata_stream_free(
+		 &data_stream,
+		 NULL );
+	}
+	if( inode != NULL )
+	{
+		libfsext_inode_free(
+		 &inode,
+		 NULL );
+	}
+	if( io_handle != NULL )
+	{
+		libfsext_io_handle_free(
+		 &io_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1156,6 +1640,22 @@ int main(
 	 fsext_test_block_stream_initialize );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_stream_initialize_from_extents_invalid_extents",
+	 fsext_test_block_stream_invalid_extents );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_stream_initialize_memory_failures",
+	 fsext_test_block_stream_initialize_memory_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

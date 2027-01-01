@@ -596,6 +596,158 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_block_initialize function with a failing memset of the data
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_initialize_memory_failures(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	libfsext_block_t *block  = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Initialize test
+	 */
+
+	/* Test memset failing
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		fsext_test_memset_attempts_before_fail = test_number;
+
+		result = libfsext_block_initialize(
+		          &block,
+		          512,
+		          &error );
+
+		if( fsext_test_memset_attempts_before_fail != -1 )
+		{
+			fsext_test_memset_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		if( block != NULL )
+		{
+			libfsext_block_free(
+			 &block,
+			 NULL );
+		}
+	}
+	/* Clean up
+	 */
+	return( 1 );
+
+on_error:
+	fsext_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block != NULL )
+	{
+		libfsext_block_free(
+		 &block,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_block_free function with a failing memset of the data
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_block_free_memory_failures(
+     void )
+{
+	libfsext_block_t *block  = NULL;
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+
+	result = libfsext_block_initialize(
+	          &block,
+	          512,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_memset_attempts_before_fail = 0;
+
+	result = libfsext_block_free(
+	          &block,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_memset_attempts_before_fail",
+	 fsext_test_memset_attempts_before_fail,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "block",
+	 block );
+
+	return( 1 );
+
+on_error:
+	fsext_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block != NULL )
+	{
+		libfsext_block_free(
+		 &block,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -626,6 +778,22 @@ int main(
 	 fsext_test_block_read_file_io_handle );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_initialize_memory_failures",
+	 fsext_test_block_initialize_memory_failures );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_block_free_memory_failures",
+	 fsext_test_block_free_memory_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

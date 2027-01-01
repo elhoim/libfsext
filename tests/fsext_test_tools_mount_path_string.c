@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <memory.h>
+#include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
 
@@ -1273,6 +1274,130 @@ on_error:
 	return( 0 );
 }
 
+/* Tests escaping and unescaping of Unicode characters that are not printable
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_mount_path_string_unprintable_characters(
+     void )
+{
+#if !defined( HAVE_WIDE_SYSTEM_CHARACTER ) && !defined( WINAPI ) && !defined( __MINGW32__ )
+	/* UTF-8 encoded U+2028, U+e000, U+f8ff, U+fdd0, U+fffe, U+f0000, U+ffffd, U+100000 and U+10fffd
+	 */
+	const char *characters[ 9 ] = {
+		"\xe2\x80\xa8", "\xee\x80\x80", "\xef\xa3\xbf", "\xef\xb7\x90", "\xef\xbf\xbe",
+		"\xf3\xb0\x80\x80", "\xf3\xbf\xbf\xbd", "\xf4\x80\x80\x80", "\xf4\x8f\xbf\xbd" };
+
+	const char *escaped_strings[ 9 ] = {
+		"\\U00002028", "\\U0000e000", "\\U0000f8ff", "\\U0000fdd0", "\\U0000fffe",
+		"\\U000f0000", "\\U000ffffd", "\\U00100000", "\\U0010fffd" };
+
+	char absolute_path[ 12 ]    = { '/' };
+
+	libcerror_error_t *error    = NULL;
+	char *file_entry_path       = NULL;
+	char *path                  = NULL;
+	size_t file_entry_path_size = 0;
+	size_t path_size            = 0;
+	size_t string_length        = 0;
+	int character_index         = 0;
+	int result                  = 0;
+
+	/* Test regular cases
+	 */
+	for( character_index = 0;
+	     character_index < 9;
+	     character_index++ )
+	{
+		string_length = narrow_string_length(
+		                 characters[ character_index ] );
+
+		result = mount_path_string_copy_from_file_entry_path(
+		          &path,
+		          &path_size,
+		          characters[ character_index ],
+		          string_length,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = narrow_string_compare(
+		          path,
+		          escaped_strings[ character_index ],
+		          11 );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		/* Unescaping requires an absolute path
+		 */
+		FSEXT_TEST_ASSERT_IS_NOT_NULL(
+		 "absolute_path",
+		 memory_copy(
+		  &( absolute_path[ 1 ] ),
+		  path,
+		  11 ) );
+
+		result = mount_path_string_copy_to_file_entry_path(
+		          absolute_path,
+		          11,
+		          &file_entry_path,
+		          &file_entry_path_size,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = narrow_string_compare(
+		          &( file_entry_path[ 1 ] ),
+		          characters[ character_index ],
+		          string_length + 1 );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		memory_free(
+		 file_entry_path );
+
+		file_entry_path = NULL;
+
+		memory_free(
+		 path );
+
+		path = NULL;
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry_path != NULL )
+	{
+		memory_free(
+		 file_entry_path );
+	}
+	if( path != NULL )
+	{
+		memory_free(
+		 path );
+	}
+	return( 0 );
+#else
+	return( 1 );
+#endif
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1299,6 +1424,10 @@ int main(
 	FSEXT_TEST_RUN(
 	 "mount_path_string_copy_to_file_entry_path",
 	 fsext_test_tools_mount_path_string_copy_to_file_entry_path )
+
+	FSEXT_TEST_RUN(
+	 "mount_path_string_unprintable_characters",
+	 fsext_test_tools_mount_path_string_unprintable_characters );
 
 	return( EXIT_SUCCESS );
 

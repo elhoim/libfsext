@@ -22,6 +22,7 @@
 #include <common.h>
 #include <byte_stream.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <types.h>
 
 #if defined( HAVE_STDLIB_H ) || defined( WINAPI )
@@ -1577,6 +1578,570 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_superblock_read_data function with invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_superblock_read_data_invalid_values(
+     void )
+{
+	uint8_t data[ 1024 ];
+
+	libcerror_error_t *error          = NULL;
+	libfsext_superblock_t *superblock = NULL;
+	int result                        = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test block size out of bounds
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 24 ] ),
+	 22 );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test unsupported format revision
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 76 ] ),
+	 2 );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test number of blocks of zero
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 4 ] ),
+	 0 );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test number of blocks per block group of zero
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 32 ] ),
+	 0 );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test metadata checksum with an unsupported checksum type
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	data[ 96 ]  |= 0x40;
+	data[ 101 ] |= 0x04;
+	data[ 373 ] = 2;
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test metadata checksum of type CRC-32C without a stored checksum
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	data[ 96 ]  |= 0x40;
+	data[ 101 ] |= 0x04;
+	data[ 373 ] = 1;
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 1020 ] ),
+	 0 );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FSEXT_TEST_ASSERT_EQUAL_UINT8(
+	 "superblock->is_corrupt",
+	 superblock->is_corrupt,
+	 0 );
+
+	/* Test number of block groups per flex group out of bounds
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	data[ 97 ] |= 0x02;
+	data[ 372 ] = 16;
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test number of blocks per flex group that exceeds 32-bit
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	data[ 97 ] |= 0x02;
+	data[ 372 ] = 15;
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 32 ] ),
+	 0x00040000UL );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test unsupported compatible features flags
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 92 ] ),
+	 0x80000000UL );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test unsupported incompatible features flags
+	 */
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 memory_copy(
+	  data,
+	  fsext_test_superblock_data1,
+	  1024 ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 96 ] ),
+	 0x80000000UL );
+
+	result = libfsext_superblock_read_data(
+	          superblock,
+	          data,
+	          1024,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( superblock != NULL )
+	{
+		libfsext_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_superblock_read_data and get_file_system_identifier functions with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_superblock_read_data_memory_failures(
+     void )
+{
+	uint8_t identifier[ 16 ];
+	libcerror_error_t *error          = NULL;
+	libfsext_superblock_t *superblock = NULL;
+	int result                        = 0;
+	int test_number                   = 0;
+
+	/* Initialize test
+	 */
+
+	/* Test memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 8;
+	     test_number++ )
+	{
+		result = libfsext_superblock_initialize(
+		          &superblock,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfsext_superblock_read_data(
+		          superblock,
+		          fsext_test_superblock_data1,
+		          1024,
+		          &error );
+
+		if( fsext_test_memcpy_attempts_before_fail != -1 )
+		{
+			fsext_test_memcpy_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfsext_superblock_free(
+		          &superblock,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+	/* Test memset failing
+	 */
+	for( test_number = 0;
+	     test_number < 1;
+	     test_number++ )
+	{
+		result = libfsext_superblock_initialize(
+		          &superblock,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		fsext_test_memset_attempts_before_fail = test_number;
+
+		result = libfsext_superblock_read_data(
+		          superblock,
+		          fsext_test_superblock_data1,
+		          1024,
+		          &error );
+
+		if( fsext_test_memset_attempts_before_fail != -1 )
+		{
+			fsext_test_memset_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfsext_superblock_free(
+		          &superblock,
+		          &error );
+
+		FSEXT_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = libfsext_superblock_initialize(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	fsext_test_memcpy_attempts_before_fail = 0;
+
+	result = libfsext_superblock_get_file_system_identifier(
+	          superblock,
+	          identifier,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_memcpy_attempts_before_fail",
+	 fsext_test_memcpy_attempts_before_fail,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_superblock_free(
+	          &superblock,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Clean up
+	 */
+	return( 1 );
+
+on_error:
+	fsext_test_memcpy_attempts_before_fail = -1;
+	fsext_test_memset_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( superblock != NULL )
+	{
+		libfsext_superblock_free(
+		 &superblock,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1720,6 +2285,22 @@ int main(
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_superblock_read_data_invalid_values",
+	 fsext_test_superblock_read_data_invalid_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_superblock_read_data_memory_failures",
+	 fsext_test_superblock_read_data_memory_failures );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

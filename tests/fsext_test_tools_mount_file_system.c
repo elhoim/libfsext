@@ -28,6 +28,7 @@
 #include <stdlib.h>
 #endif
 
+#include "fsext_test_function_hooks.h"
 #include "fsext_test_functions.h"
 #include "fsext_test_libbfio.h"
 #include "fsext_test_libcerror.h"
@@ -829,6 +830,66 @@ on_error:
 	return( 0 );
 }
 
+#if defined( FSEXT_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+
+/* Tests the mount_file_system_initialize function with a failing clock_gettime
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_tools_mount_file_system_clock_failure(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	fsext_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "fsext_test_clock_gettime_attempts_before_fail",
+	 fsext_test_clock_gettime_attempts_before_fail,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NULL(
+	 "file_system",
+	 file_system );
+
+	return( 1 );
+
+on_error:
+	fsext_test_clock_gettime_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( FSEXT_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -855,6 +916,14 @@ int main(
 	FSEXT_TEST_RUN(
 	 "mount_file_system_operations",
 	 fsext_test_tools_mount_file_system_operations );
+
+#if defined( FSEXT_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME )
+
+	FSEXT_TEST_RUN(
+	 "mount_file_system_clock_failure",
+	 fsext_test_tools_mount_file_system_clock_failure );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

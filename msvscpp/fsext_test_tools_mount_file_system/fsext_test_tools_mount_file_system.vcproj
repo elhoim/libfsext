@@ -184,6 +184,10 @@
 				>
 			</File>
 			<File
+				RelativePath="..\..\tests\fsext_test_function_hooks.c"
+				>
+			</File>
+			<File
 				RelativePath="..\..\tests\fsext_test_functions.c"
 				>
 			</File>
@@ -211,6 +215,10 @@
 			</File>
 			<File
 				RelativePath="..\..\fsexttools\mount_path_string.h"
+				>
+			</File>
+			<File
+				RelativePath="..\..\tests\fsext_test_function_hooks.h"
 				>
 			</File>
 			<File

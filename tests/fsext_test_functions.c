@@ -21,6 +21,7 @@
 
 #include <common.h>
 #include <file_stream.h>
+#include <memory.h>
 #include <narrow_string.h>
 #include <system_string.h>
 #include <types.h>
@@ -34,6 +35,7 @@
 #include "fsext_test_libcerror.h"
 #include "fsext_test_libclocale.h"
 #include "fsext_test_libuna.h"
+#include "fsext_test_unused.h"
 
 /* Retrieves source as a narrow string
  * Returns 1 if successful or -1 on error
@@ -668,5 +670,286 @@ int fsext_test_close_file_io_handle(
 		result = -1;
 	}
 	return( result );
+}
+
+int fsext_test_file_io_open_attempts_before_fail    = -1;
+int fsext_test_file_io_close_attempts_before_fail   = -1;
+int fsext_test_file_io_read_attempts_before_fail    = -1;
+int fsext_test_file_io_seek_attempts_before_fail    = -1;
+int fsext_test_file_io_is_open_attempts_before_fail = -1;
+
+/* IO handle of the failing file IO handle
+ */
+typedef struct fsext_test_file_io fsext_test_file_io_t;
+
+struct fsext_test_file_io
+{
+	/* The data
+	 */
+	const uint8_t *data;
+
+	/* The data size
+	 */
+	size_t data_size;
+
+	/* The current offset
+	 */
+	size_t offset;
+
+	/* Value to indicate the handle is open
+	 */
+	int is_open;
+};
+
+/* Determines if a function of the failing file IO handle should fail
+ * Returns 1 if the function should fail or 0 if not
+ */
+static int fsext_test_file_io_should_fail(
+            int *attempts_before_fail )
+{
+	if( *attempts_before_fail == 0 )
+	{
+		*attempts_before_fail = -1;
+
+		return( 1 );
+	}
+	else if( *attempts_before_fail > 0 )
+	{
+		*attempts_before_fail -= 1;
+	}
+	return( 0 );
+}
+
+/* Frees the IO handle
+ * Returns 1 if successful
+ */
+static int fsext_test_file_io_free(
+            intptr_t **io_handle,
+            libcerror_error_t **error FSEXT_TEST_ATTRIBUTE_UNUSED )
+{
+	FSEXT_TEST_UNREFERENCED_PARAMETER( error )
+
+	memory_free(
+	 *io_handle );
+
+	*io_handle = NULL;
+
+	return( 1 );
+}
+
+/* Opens the IO handle
+ * Returns 1 if successful or -1 on error
+ */
+static int fsext_test_file_io_open(
+            intptr_t *io_handle,
+            int access_flags FSEXT_TEST_ATTRIBUTE_UNUSED,
+            libcerror_error_t **error )
+{
+	static char *function = "fsext_test_file_io_open";
+
+	FSEXT_TEST_UNREFERENCED_PARAMETER( access_flags )
+
+	if( fsext_test_file_io_should_fail(
+	     &fsext_test_file_io_open_attempts_before_fail ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_OPEN_FAILED,
+		 "%s: unable to open.",
+		 function );
+
+		return( -1 );
+	}
+	( (fsext_test_file_io_t *) io_handle )->is_open = 1;
+
+	return( 1 );
+}
+
+/* Closes the IO handle
+ * Returns 0 if successful or -1 on error
+ */
+static int fsext_test_file_io_close(
+            intptr_t *io_handle,
+            libcerror_error_t **error )
+{
+	static char *function = "fsext_test_file_io_close";
+
+	if( fsext_test_file_io_should_fail(
+	     &fsext_test_file_io_close_attempts_before_fail ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_CLOSE_FAILED,
+		 "%s: unable to close.",
+		 function );
+
+		return( -1 );
+	}
+	( (fsext_test_file_io_t *) io_handle )->is_open = 0;
+
+	return( 0 );
+}
+
+/* Reads from the IO handle
+ * Returns the number of bytes read or -1 on error
+ */
+static ssize_t fsext_test_file_io_read(
+                intptr_t *io_handle,
+                uint8_t *buffer,
+                size_t size,
+                libcerror_error_t **error )
+{
+	fsext_test_file_io_t *file_io = (fsext_test_file_io_t *) io_handle;
+	static char *function         = "fsext_test_file_io_read";
+
+	if( fsext_test_file_io_should_fail(
+	     &fsext_test_file_io_read_attempts_before_fail ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_READ_FAILED,
+		 "%s: unable to read.",
+		 function );
+
+		return( -1 );
+	}
+	if( file_io->offset >= file_io->data_size )
+	{
+		return( 0 );
+	}
+	if( size > ( file_io->data_size - file_io->offset ) )
+	{
+		size = file_io->data_size - file_io->offset;
+	}
+	if( memory_copy(
+	     buffer,
+	     &( file_io->data[ file_io->offset ] ),
+	     size ) == NULL )
+	{
+		return( -1 );
+	}
+	file_io->offset += size;
+
+	return( (ssize_t) size );
+}
+
+/* Seeks an offset in the IO handle
+ * Returns the offset if successful or -1 on error
+ */
+static off64_t fsext_test_file_io_seek_offset(
+                intptr_t *io_handle,
+                off64_t offset,
+                int whence,
+                libcerror_error_t **error )
+{
+	static char *function = "fsext_test_file_io_seek_offset";
+
+	if( ( fsext_test_file_io_should_fail(
+	       &fsext_test_file_io_seek_attempts_before_fail ) != 0 )
+	 || ( whence != SEEK_SET )
+	 || ( offset < 0 ) )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_SEEK_FAILED,
+		 "%s: unable to seek offset.",
+		 function );
+
+		return( -1 );
+	}
+	( (fsext_test_file_io_t *) io_handle )->offset = (size_t) offset;
+
+	return( offset );
+}
+
+/* Determines if the IO handle is open
+ * Returns 1 if open, 0 if not or -1 on error
+ */
+static int fsext_test_file_io_is_open(
+            intptr_t *io_handle,
+            libcerror_error_t **error )
+{
+	static char *function = "fsext_test_file_io_is_open";
+
+	if( fsext_test_file_io_should_fail(
+	     &fsext_test_file_io_is_open_attempts_before_fail ) != 0 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_IO,
+		 LIBCERROR_IO_ERROR_GENERIC,
+		 "%s: unable to determine if open.",
+		 function );
+
+		return( -1 );
+	}
+	return( ( (fsext_test_file_io_t *) io_handle )->is_open );
+}
+
+/* Creates a file IO handle for test data of which the functions can be made to fail
+ * The handle is not opened
+ * Returns 1 if successful or -1 on error
+ */
+int fsext_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error )
+{
+	fsext_test_file_io_t *file_io = NULL;
+	static char *function         = "fsext_test_failing_file_io_handle_initialize";
+
+	file_io = memory_allocate_structure(
+	           fsext_test_file_io_t );
+
+	if( file_io == NULL )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_MEMORY,
+		 LIBCERROR_MEMORY_ERROR_INSUFFICIENT,
+		 "%s: unable to create IO handle.",
+		 function );
+
+		return( -1 );
+	}
+	file_io->data      = data;
+	file_io->data_size = data_size;
+	file_io->offset    = 0;
+	file_io->is_open   = 0;
+
+	if( libbfio_handle_initialize(
+	     file_io_handle,
+	     (intptr_t *) file_io,
+	     &fsext_test_file_io_free,
+	     NULL,
+	     &fsext_test_file_io_open,
+	     &fsext_test_file_io_close,
+	     &fsext_test_file_io_read,
+	     NULL,
+	     &fsext_test_file_io_seek_offset,
+	     NULL,
+	     &fsext_test_file_io_is_open,
+	     NULL,
+	     LIBBFIO_FLAG_IO_HANDLE_MANAGED,
+	     error ) != 1 )
+	{
+		libcerror_error_set(
+		 error,
+		 LIBCERROR_ERROR_DOMAIN_RUNTIME,
+		 LIBCERROR_RUNTIME_ERROR_INITIALIZE_FAILED,
+		 "%s: unable to create file IO handle.",
+		 function );
+
+		memory_free(
+		 file_io );
+
+		return( -1 );
+	}
+	return( 1 );
 }
 

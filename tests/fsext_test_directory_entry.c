@@ -1369,6 +1369,312 @@ on_error:
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
 
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_directory_entry_read_data function with invalid values
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_entry_read_data_invalid_values(
+     void )
+{
+	uint8_t data[ 16 ] = {
+		0x02, 0x00, 0x00, 0x00, 0x10, 0x00, 0x01, 0x02, 'a', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+
+	libcerror_error_t *error                    = NULL;
+	libfsext_directory_entry_t *directory_entry = NULL;
+	int result                                  = 0;
+
+	result = libfsext_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a size smaller than the entry header
+	 */
+	data[ 4 ] = 7;
+
+	result = libfsext_directory_entry_read_data(
+	          directory_entry,
+	          data,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a size larger than the data
+	 */
+	data[ 4 ] = 17;
+
+	result = libfsext_directory_entry_read_data(
+	          directory_entry,
+	          data,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test a name size larger than the entry
+	 */
+	data[ 4 ] = 16;
+	data[ 6 ] = 9;
+
+	result = libfsext_directory_entry_read_data(
+	          directory_entry,
+	          data,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libfsext_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry != NULL )
+	{
+		libfsext_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+/* Tests the libfsext_directory_entry_clone function with failing memory functions
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_entry_clone_memory_failures(
+     void )
+{
+	uint8_t data[ 16 ] = {
+		0x02, 0x00, 0x00, 0x00, 0x10, 0x00, 0x01, 0x02, 'a', 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+	libcerror_error_t *error                                = NULL;
+	libfsext_directory_entry_t *destination_directory_entry = NULL;
+	libfsext_directory_entry_t *source_directory_entry      = NULL;
+	int result                                              = 0;
+	int test_number                                         = 0;
+
+	/* Initialize test
+	 */
+	result = libfsext_directory_entry_initialize(
+	          &source_directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_entry_read_data(
+	          source_directory_entry,
+	          data,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test memcpy failing
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		fsext_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfsext_directory_entry_clone(
+		          &destination_directory_entry,
+		          source_directory_entry,
+		          &error );
+
+		if( fsext_test_memcpy_attempts_before_fail != -1 )
+		{
+			fsext_test_memcpy_attempts_before_fail = -1;
+
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			FSEXT_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FSEXT_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		if( destination_directory_entry != NULL )
+		{
+			libfsext_directory_entry_free(
+			 &destination_directory_entry,
+			 NULL );
+		}
+	}
+	/* Clean up
+	 */
+	result = libfsext_directory_entry_free(
+	          &source_directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+	return( 1 );
+
+on_error:
+	fsext_test_memcpy_attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( source_directory_entry != NULL )
+	{
+		libfsext_directory_entry_free(
+		 &source_directory_entry,
+		 NULL );
+	}
+	if( destination_directory_entry != NULL )
+	{
+		libfsext_directory_entry_free(
+		 &destination_directory_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+/* Tests the libfsext_directory_entry_read_data function without data
+ * Returns 1 if successful or 0 if not
+ */
+int fsext_test_directory_entry_read_data_missing_data(
+     void )
+{
+	libfsext_directory_entry_t *directory_entry = NULL;
+	libcerror_error_t *error                    = NULL;
+	int result                                  = 0;
+
+	result = libfsext_directory_entry_initialize(
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfsext_directory_entry_read_data(
+	          directory_entry,
+	          NULL,
+	          16,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FSEXT_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfsext_directory_entry_free(
+	          &directory_entry,
+	          &error );
+
+	FSEXT_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( directory_entry != NULL )
+	{
+		libfsext_directory_entry_free(
+		 &directory_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1503,6 +1809,30 @@ int main(
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
 
 #endif /* defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_entry_read_data_invalid_values",
+	 fsext_test_directory_entry_read_data_invalid_values );
+
+#endif
+
+#if defined( HAVE_FSEXT_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_entry_clone_memory_failures",
+	 fsext_test_directory_entry_clone_memory_failures );
+
+#endif
+
+#if defined( __GNUC__ ) && !defined( LIBFSEXT_DLL_IMPORT )
+
+	FSEXT_TEST_RUN(
+	 "libfsext_directory_entry_read_data_missing_data",
+	 fsext_test_directory_entry_read_data_missing_data );
+
+#endif
 
 	return( EXIT_SUCCESS );
 

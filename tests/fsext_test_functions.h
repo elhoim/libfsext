@@ -64,6 +64,22 @@ int fsext_test_close_file_io_handle(
      libbfio_handle_t **file_io_handle,
      libcerror_error_t **error );
 
+extern int fsext_test_file_io_open_attempts_before_fail;
+
+extern int fsext_test_file_io_close_attempts_before_fail;
+
+extern int fsext_test_file_io_read_attempts_before_fail;
+
+extern int fsext_test_file_io_seek_attempts_before_fail;
+
+extern int fsext_test_file_io_is_open_attempts_before_fail;
+
+int fsext_test_failing_file_io_handle_initialize(
+     libbfio_handle_t **file_io_handle,
+     const uint8_t *data,
+     size_t data_size,
+     libcerror_error_t **error );
+
 #if defined( __cplusplus )
 }
 #endif
